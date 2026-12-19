@@ -979,57 +979,74 @@ def on_join_dashboard(data):
         join_room(room)
         emit('status', {'msg': f'User joined {role} dashboard'})
 
+def _compute_role_dashboard_counts(user_id, role, department=None):
+    """Compute consistent live dashboard counters for both SocketIO and HTTP polling."""
+    if role == 'admin':
+        return {
+            'users_count': User.query.filter(User.role != 'admin').count(),
+            'projects_count': StudentGroup.query.count(),
+            'groups_count': StudentGroup.query.count(),
+            'recent_activity': 'Updated activity feed'
+        }
+    if role in ['cordinator', 'teacher']:
+        dept_group_ids = []
+        if department:
+            dept_lower = department.strip().lower()
+            dept_student_ids = [
+                u.id for u in User.query.filter_by(role='student').all()
+                if u.department and u.department.strip().lower() == dept_lower
+            ]
+            if dept_student_ids:
+                dept_group_ids = [
+                    gid for (gid,) in db.session.query(GroupMember.group_id)
+                    .filter(GroupMember.user_id.in_(dept_student_ids)).distinct().all()
+                ]
+        else:
+            dept_group_ids = [g.id for g in StudentGroup.query.all()]
+        return {
+            'groups_count': len(dept_group_ids),
+            'pending_tasks': 'Updated pending tasks'
+        }
+    if role == 'supervisor':
+        all_sup_groups = StudentGroup.query.filter_by(supervisor_id=user_id).all()
+        approved_group_ids = []
+        for g in all_sup_groups:
+            lp = ProjectProposal.query.filter_by(group_id=g.id).order_by(ProjectProposal.created_at.desc()).first()
+            if lp and lp.status == 'Approved':
+                approved_group_ids.append(g.id)
+        all_remarks = Remark.query.filter(Remark.group_id.in_(approved_group_ids)).count() if approved_group_ids else 0
+        return {
+            'groups_count': len(approved_group_ids),
+            'remarks_count': all_remarks,
+            'pending_submissions': 'Updated submissions'
+        }
+    if role == 'student':
+        student_group_membership = GroupMember.query.filter_by(user_id=user_id).first()
+        if student_group_membership:
+            student_group = StudentGroup.query.get(student_group_membership.group_id)
+            assigned_works = AssignedWork.query.filter(
+                AssignedWork.group_id == student_group.id,
+                db.or_(AssignedWork.assigned_to == user_id, AssignedWork.assigned_to == None)
+            ).all() if student_group else []
+            return {
+                'assigned_work_total': len(assigned_works),
+                'assigned_work_pending': sum(1 for w in assigned_works if w.status in ('Pending', 'In Progress')),
+                'assigned_work_completed': sum(1 for w in assigned_works if w.status == 'Completed'),
+                'assigned_work_overdue': sum(1 for w in assigned_works if w.status == 'Overdue')
+            }
+        return {'assigned_work_total': 0, 'assigned_work_pending': 0}
+    return {}
+
+
 @socketio.on('request_dashboard_update')
 def handle_dashboard_update(data):
     """Send updated dashboard data to requesting user"""
     if not current_user.is_authenticated:
         return
-    
-    user_id = current_user.id
-    role = current_user.role
-    
     try:
-        if role == 'admin':
-            # Get updated admin data
-            updated_data = {
-                'users_count': User.query.count(),
-                'projects_count': StudentGroup.query.filter(StudentGroup.project_title != 'Pending Project Details').count(),
-                'groups_count': StudentGroup.query.count(),
-                'recent_activity': 'Updated activity feed'
-            }
-        elif role in ['cordinator', 'teacher']:
-            # Get updated coordinator data
-            student_groups = StudentGroup.query.filter_by(supervisor_id=user_id).all()
-            updated_data = {
-                'groups_count': len(student_groups),
-                'pending_tasks': 'Updated pending tasks'
-            }
-        elif role == 'supervisor':
-            # Get updated supervisor data
-            student_groups = StudentGroup.query.filter_by(supervisor_id=user_id).all()
-            all_remarks = Remark.query.filter(Remark.group_id.in_([g.id for g in student_groups])).count()
-            updated_data = {
-                'groups_count': len(student_groups),
-                'remarks_count': all_remarks,
-                'pending_submissions': 'Updated submissions'
-            }
-        elif role == 'student':
-            # Get updated student data
-            student_group_membership = GroupMember.query.filter_by(user_id=user_id).first()
-            if student_group_membership:
-                student_group = StudentGroup.query.get(student_group_membership.group_id)
-                assigned_works = AssignedWork.query.filter_by(group_id=student_group.id).all() if student_group else []
-                updated_data = {
-                    'assigned_work_total': len(assigned_works),
-                    'assigned_work_pending': sum(1 for w in assigned_works if w.status in ('Pending', 'In Progress')),
-                    'assigned_work_completed': sum(1 for w in assigned_works if w.status == 'Completed'),
-                    'assigned_work_overdue': sum(1 for w in assigned_works if w.status == 'Overdue')
-                }
-            else:
-                updated_data = {'assigned_work_total': 0}
-        else:
-            updated_data = {}
-        
+        updated_data = _compute_role_dashboard_counts(
+            current_user.id, current_user.role, current_user.department
+        )
         emit('dashboard_update', updated_data)
     except Exception as e:
         logging.error(f"Error fetching dashboard update: {e}")
@@ -1039,64 +1056,10 @@ def handle_dashboard_update(data):
 @login_required
 def dashboard_update_data():
     """HTTP fallback endpoint for dashboard data polling"""
-    role = current_user.role
-    user_id = current_user.id
     try:
-        if role == 'admin':
-            updated_data = {
-                'users_count': User.query.filter(User.role != 'admin').count(),
-                'projects_count': StudentGroup.query.count(),
-                'groups_count': StudentGroup.query.count(),
-                'recent_activity': 'Updated activity feed'
-            }
-        elif role in ['cordinator', 'teacher']:
-            dept_group_ids = []
-            if current_user.department:
-                dept_lower = current_user.department.strip().lower()
-                dept_student_ids = [
-                    u.id for u in User.query.filter_by(role='student').all()
-                    if u.department and u.department.strip().lower() == dept_lower
-                ]
-                if dept_student_ids:
-                    dept_group_ids = [
-                        gid for (gid,) in db.session.query(GroupMember.group_id)
-                        .filter(GroupMember.user_id.in_(dept_student_ids)).distinct().all()
-                    ]
-            updated_data = {
-                'groups_count': len(dept_group_ids),
-                'pending_tasks': 'Updated pending tasks'
-            }
-        elif role == 'supervisor':
-            all_sup_groups = StudentGroup.query.filter_by(supervisor_id=user_id).all()
-            approved_group_ids = []
-            for g in all_sup_groups:
-                lp = ProjectProposal.query.filter_by(group_id=g.id).order_by(ProjectProposal.created_at.desc()).first()
-                if lp and lp.status == 'Approved':
-                    approved_group_ids.append(g.id)
-            all_remarks = Remark.query.filter(Remark.group_id.in_(approved_group_ids)).count() if approved_group_ids else 0
-            updated_data = {
-                'groups_count': len(approved_group_ids),
-                'remarks_count': all_remarks,
-                'pending_submissions': 'Updated submissions'
-            }
-        elif role == 'student':
-            student_group_membership = GroupMember.query.filter_by(user_id=user_id).first()
-            if student_group_membership:
-                student_group = StudentGroup.query.get(student_group_membership.group_id)
-                assigned_works = AssignedWork.query.filter(
-                    AssignedWork.group_id == student_group.id,
-                    db.or_(AssignedWork.assigned_to == user_id, AssignedWork.assigned_to == None)
-                ).all() if student_group else []
-                updated_data = {
-                    'assigned_work_total': len(assigned_works),
-                    'assigned_work_pending': sum(1 for w in assigned_works if w.status in ('Pending', 'In Progress')),
-                    'assigned_work_completed': sum(1 for w in assigned_works if w.status == 'Completed'),
-                    'assigned_work_overdue': sum(1 for w in assigned_works if w.status == 'Overdue')
-                }
-            else:
-                updated_data = {'assigned_work_total': 0, 'assigned_work_pending': 0}
-        else:
-            updated_data = {}
+        updated_data = _compute_role_dashboard_counts(
+            current_user.id, current_user.role, current_user.department
+        )
         return jsonify(updated_data)
     except Exception as e:
         logging.error(f"Error fetching dashboard update data: {e}")
