@@ -1,156 +1,307 @@
-{% extends "base.html" %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login Activity Monitor - FYP Admin</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+    <link href="{{ url_for('static', filename='css/modern-ui.css') }}" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/admin-modern.css') }}" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="admin-shell">
+    {% include '_admin_navbar.html' %}
 
-{% block content %}
-<div class="container-fluid mt-4">
-    <div class="row">
-        <div class="col-12">
-            <h2 class="mb-4">Login Activity Monitor</h2>
-            
-            <!-- Statistics Cards -->
-            <div class="row mb-4">
-                <div class="col-md-3">
-                    <div class="card bg-success text-white">
-                        <div class="card-body">
-                            <h5 class="card-title">Successful Logins</h5>
-                            <h2>{{ total_logins }}</h2>
-                            <small>All time</small>
-                        </div>
-                    </div>
+    <!-- Page Header -->
+    <div class="admin-page-header">
+        <div class="container-fluid">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div>
+                    <h1><i class="bi bi-shield-exclamation me-2"></i>Login Activity Monitor</h1>
+                    <p>Track authentication trends, failed sign-in attempts, IP addresses, and client agents</p>
                 </div>
-                <div class="col-md-3">
-                    <div class="card bg-danger text-white">
-                        <div class="card-body">
-                            <h5 class="card-title">Failed Logins</h5>
-                            <h2>{{ total_failed }}</h2>
-                            <small>All time</small>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-md-3">
-                    <div class="card bg-info text-white">
-                        <div class="card-body">
-                            <h5 class="card-title">Unique Users</h5>
-                            <h2>{{ unique_users }}</h2>
-                            <small>Who logged in</small>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-md-3">
-                    <div class="card bg-primary text-white">
-                        <div class="card-body">
-                            <h5 class="card-title">Last 24 Hours</h5>
-                            <h2>{{ logins_24h }}</h2>
-                            <small>Successful logins</small>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            
-            <!-- Recent Activity Table -->
-            <div class="card">
-                <div class="card-header bg-primary text-white">
-                    <h5 class="mb-0">Recent Login Activity</h5>
-                </div>
-                <div class="card-body p-0">
-                    <div class="table-responsive">
-                        <table class="table table-hover mb-0">
-                            <thead class="table-light">
-                                <tr>
-                                    <th>Email</th>
-                                    <th>Status</th>
-                                    <th>Date & Time</th>
-                                    <th>IP Address</th>
-                                    <th>User Agent</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% if login_attempts.items %}
-                                    {% for attempt in login_attempts.items %}
-                                    <tr>
-                                        <td>{{ attempt.email }}</td>
-                                        <td>
-                                            {% if attempt.success %}
-                                                <span class="badge bg-success">Success</span>
-                                            {% else %}
-                                                <span class="badge bg-danger">Failed</span>
-                                            {% endif %}
-                                        </td>
-                                        <td>
-                                            {% if attempt.timestamp %}
-                                                {{ attempt.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}
-                                            {% else %}
-                                                N/A
-                                            {% endif %}
-                                        </td>
-                                        <td>{{ attempt.ip_address }}</td>
-                                        <td><small>{{ attempt.user_agent[:50] ~ '...' if attempt.user_agent else 'Unknown' }}</small></td>
-                                    </tr>
-                                    {% endfor %}
-                                {% else %}
-                                    <tr>
-                                        <td colspan="5" class="text-center py-4 text-muted">
-                                            No login activity recorded yet
-                                        </td>
-                                    </tr>
-                                {% endif %}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-            
-            <!-- Pagination -->
-            {% if login_attempts.pages > 1 %}
-            <nav aria-label="Page navigation" class="mt-4">
-                <ul class="pagination">
-                    {% if login_attempts.has_prev %}
-                        <li class="page-item">
-                            <a class="page-link" href="{{ url_for('login_activity', page=login_attempts.prev_num) }}">Previous</a>
-                        </li>
-                    {% endif %}
-                    
-                    {% for page_num in login_attempts.iter_pages(left_edge=1, left_margin=1, right_margin=1, right_edge=1) %}
-                        {% if page_num %}
-                            {% if page_num == login_attempts.page %}
-                                <li class="page-item active"><span class="page-link">{{ page_num }}</span></li>
-                            {% else %}
-                                <li class="page-item"><a class="page-link" href="{{ url_for('login_activity', page=page_num) }}">{{ page_num }}</a></li>
-                            {% endif %}
-                        {% else %}
-                            <li class="page-item disabled"><span class="page-link">...</span></li>
-                        {% endif %}
-                    {% endfor %}
-                    
-                    {% if login_attempts.has_next %}
-                        <li class="page-item">
-                            <a class="page-link" href="{{ url_for('login_activity', page=login_attempts.next_num) }}">Next</a>
-                        </li>
-                    {% endif %}
-                </ul>
-            </nav>
-            {% endif %}
-            
-            <!-- Back Button -->
-            <div class="mt-3">
-                <a href="{{ url_for('dashboard_admin') }}" class="btn btn-secondary">Back to Dashboard</a>
+                <a href="{{ url_for('dashboard_admin') }}" class="btn btn-light btn-sm fw-semibold">
+                    <i class="bi bi-arrow-left me-1"></i>Back to Dashboard
+                </a>
             </div>
         </div>
     </div>
-</div>
 
-<style>
-    .card {
-        border: none;
-        box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
-    }
-    
-    .card-body {
-        padding: 1.5rem;
-    }
-    
-    .table th {
-        font-weight: 600;
-        border-top: none;
-    }
-</style>
-{% endblock %}
+    <div class="container-fluid px-0">
+        <div class="row g-0">
+            {% set active_page = 'login_activity' %}
+            {% include '_admin_sidebar.html' %}
+
+            <div class="col-lg-10 main-content">
+                {% set total_attempts = total_logins + total_failed %}
+                {% set success_rate = ((total_logins / total_attempts) * 100)|round|int if total_attempts > 0 else 100 %}
+
+                <!-- KPI Strip -->
+                <div class="row g-3 mb-4">
+                    <div class="col-6 col-xl-3">
+                        <div class="admin-kpi-card" style="--kpi-accent:#10b981;">
+                            <div class="kpi-head">
+                                <span class="kpi-icon" style="background:#ecfdf5;color:#059669;"><i class="bi bi-check-circle-fill"></i></span>
+                                <span class="kpi-value text-success">{{ total_logins }}</span>
+                            </div>
+                            <div class="kpi-label">Successful Logins</div>
+                            <div class="kpi-sub">{{ success_rate }}% overall success rate</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-xl-3">
+                        <div class="admin-kpi-card" style="--kpi-accent:#ef4444;">
+                            <div class="kpi-head">
+                                <span class="kpi-icon" style="background:#fef2f2;color:#dc2626;"><i class="bi bi-x-octagon-fill"></i></span>
+                                <span class="kpi-value text-danger">{{ total_failed }}</span>
+                            </div>
+                            <div class="kpi-label">Failed Attempts</div>
+                            <div class="kpi-sub">All recorded failures</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-xl-3">
+                        <div class="admin-kpi-card" style="--kpi-accent:#0ea5e9;">
+                            <div class="kpi-head">
+                                <span class="kpi-icon" style="background:#f0f9ff;color:#0284c7;"><i class="bi bi-people-fill"></i></span>
+                                <span class="kpi-value">{{ unique_users }}</span>
+                            </div>
+                            <div class="kpi-label">Unique Emails</div>
+                            <div class="kpi-sub">Distinct login identifiers</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-xl-3">
+                        <div class="admin-kpi-card" style="--kpi-accent:#2563eb;">
+                            <div class="kpi-head">
+                                <span class="kpi-icon" style="background:#eff6ff;color:#2563eb;"><i class="bi bi-clock-history"></i></span>
+                                <span class="kpi-value text-primary">{{ logins_24h }}</span>
+                            </div>
+                            <div class="kpi-label">Last 24 Hours</div>
+                            <div class="kpi-sub">Successful sign-ins</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Charts Row -->
+                <div class="row g-3 mb-4">
+                    <div class="col-lg-8">
+                        <div class="dashboard-panel">
+                            <div class="panel-header">
+                                <div>
+                                    <h5 class="panel-title"><i class="bi bi-bar-chart-line text-primary"></i>7-Day Authentication Trend</h5>
+                                    <div class="panel-subtitle">Successful vs failed sign-in attempts per day</div>
+                                </div>
+                            </div>
+                            <div class="panel-body">
+                                <div class="chart-canvas-wrap" style="height:230px;">
+                                    <canvas id="loginTrendChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-lg-4">
+                        <div class="dashboard-panel">
+                            <div class="panel-header">
+                                <h5 class="panel-title"><i class="bi bi-pie-chart-fill text-success"></i>Success Ratio</h5>
+                            </div>
+                            <div class="panel-body d-flex flex-column justify-content-between">
+                                <div class="chart-doughnut-wrap" style="height:175px;width:175px;">
+                                    <canvas id="loginRatioChart"></canvas>
+                                    <div class="chart-center-stat">
+                                        <div class="num">{{ success_rate }}%</div>
+                                        <div class="caption">Success</div>
+                                    </div>
+                                </div>
+                                <div class="chart-legend-list">
+                                    <div class="chart-legend-item">
+                                        <span class="left"><span class="stat-dot" style="background:#10b981;"></span>Successful</span>
+                                        <span class="fw-semibold">{{ total_logins }}</span>
+                                    </div>
+                                    <div class="chart-legend-item">
+                                        <span class="left"><span class="stat-dot" style="background:#ef4444;"></span>Failed</span>
+                                        <span class="fw-semibold">{{ total_failed }}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Search & Status Filter -->
+                <form method="GET" action="{{ url_for('login_activity') }}" class="card mb-4 p-3">
+                    <div class="row g-2 align-items-center">
+                        <div class="col-md-5">
+                            <div class="input-group">
+                                <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
+                                <input type="text" class="form-control border-start-0" name="search" placeholder="Search by email or IP address..." value="{{ search_query or '' }}">
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <select class="form-select" name="status">
+                                <option value="all" {% if status_filter == 'all' or not status_filter %}selected{% endif %}>All Attempts</option>
+                                <option value="success" {% if status_filter == 'success' %}selected{% endif %}>Successful Only</option>
+                                <option value="failed" {% if status_filter == 'failed' %}selected{% endif %}>Failed Only</option>
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <button type="submit" class="btn btn-primary w-100">Filter</button>
+                        </div>
+                        <div class="col-md-2">
+                            <a href="{{ url_for('login_activity') }}" class="btn btn-outline-secondary w-100">Reset</a>
+                        </div>
+                    </div>
+                </form>
+
+                <!-- Recent Activity Table -->
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0"><i class="bi bi-journal-check me-2 text-primary"></i>Authentication Log</h5>
+                        <span class="badge bg-primary-subtle text-primary">{{ login_attempts.total }} records</span>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Email</th>
+                                        <th>Status</th>
+                                        <th>Date &amp; Time</th>
+                                        <th>IP Address</th>
+                                        <th>User Agent</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% if login_attempts.items %}
+                                        {% for attempt in login_attempts.items %}
+                                        <tr>
+                                            <td class="fw-semibold">{{ attempt.email }}</td>
+                                            <td>
+                                                {% if attempt.success %}
+                                                    <span class="status-pill online">Success</span>
+                                                {% else %}
+                                                    <span class="status-pill danger">Failed</span>
+                                                {% endif %}
+                                            </td>
+                                            <td class="small">
+                                                {{ attempt.timestamp.strftime('%d %b %Y, %H:%M:%S') if attempt.timestamp else 'N/A' }}
+                                            </td>
+                                            <td><code class="small">{{ attempt.ip_address or 'Unknown' }}</code></td>
+                                            <td><small class="text-muted">{{ attempt.user_agent[:60] ~ ('...' if attempt.user_agent and attempt.user_agent|length > 60 else '') if attempt.user_agent else 'Unknown' }}</small></td>
+                                        </tr>
+                                        {% endfor %}
+                                    {% else %}
+                                        <tr>
+                                            <td colspan="5" class="text-center py-5 text-muted">
+                                                <i class="bi bi-shield-check fs-1 d-block mb-2"></i>
+                                                No login activity matching your filter.
+                                            </td>
+                                        </tr>
+                                    {% endif %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    {% if login_attempts.pages > 1 %}
+                    <div class="d-flex flex-wrap justify-content-between align-items-center p-3 border-top gap-2">
+                        <span class="text-muted small">
+                            Page {{ login_attempts.page }} of {{ login_attempts.pages }}
+                        </span>
+                        <nav aria-label="Page navigation">
+                            <ul class="pagination pagination-sm mb-0">
+                                {% if login_attempts.has_prev %}
+                                    <li class="page-item">
+                                        <a class="page-link" href="{{ url_for('login_activity', page=login_attempts.prev_num, search=search_query, status=status_filter) }}">Previous</a>
+                                    </li>
+                                {% endif %}
+                                {% for page_num in login_attempts.iter_pages(left_edge=1, left_margin=1, right_margin=1, right_edge=1) %}
+                                    {% if page_num %}
+                                        {% if page_num == login_attempts.page %}
+                                            <li class="page-item active"><span class="page-link">{{ page_num }}</span></li>
+                                        {% else %}
+                                            <li class="page-item"><a class="page-link" href="{{ url_for('login_activity', page=page_num, search=search_query, status=status_filter) }}">{{ page_num }}</a></li>
+                                        {% endif %}
+                                    {% else %}
+                                        <li class="page-item disabled"><span class="page-link">...</span></li>
+                                    {% endif %}
+                                {% endfor %}
+                                {% if login_attempts.has_next %}
+                                    <li class="page-item">
+                                        <a class="page-link" href="{{ url_for('login_activity', page=login_attempts.next_num, search=search_query, status=status_filter) }}">Next</a>
+                                    </li>
+                                {% endif %}
+                            </ul>
+                        </nav>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    <script src="{{ url_for('static', filename='js/admin-ui.js') }}"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            if (typeof Chart === 'undefined') return;
+            const data = {{ login_chart_data|tojson }};
+
+            const trendCtx = document.getElementById('loginTrendChart');
+            if (trendCtx) {
+                new Chart(trendCtx, {
+                    type: 'bar',
+                    data: {
+                        labels: data.labels,
+                        datasets: [
+                            {
+                                label: 'Successful',
+                                data: data.success,
+                                backgroundColor: 'rgba(16, 185, 129, 0.85)',
+                                borderRadius: 6
+                            },
+                            {
+                                label: 'Failed',
+                                data: data.failed,
+                                backgroundColor: 'rgba(239, 68, 68, 0.85)',
+                                borderRadius: 6
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { position: 'top', align: 'end', labels: { usePointStyle: true, boxWidth: 8 } } },
+                        scales: {
+                            x: { grid: { display: false } },
+                            y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#f1f5f9' } }
+                        }
+                    }
+                });
+            }
+
+            const ratioCtx = document.getElementById('loginRatioChart');
+            if (ratioCtx) {
+                const hasAny = (data.total_success + data.total_failed) > 0;
+                new Chart(ratioCtx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: hasAny ? ['Successful', 'Failed'] : ['No Data'],
+                        datasets: [{
+                            data: hasAny ? [data.total_success, data.total_failed] : [1],
+                            backgroundColor: hasAny ? ['#10b981', '#ef4444'] : ['#e2e8f0'],
+                            borderWidth: 2,
+                            borderColor: '#ffffff'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '72%',
+                        plugins: { legend: { display: false }, tooltip: { enabled: hasAny } }
+                    }
+                });
+            }
+        });
+    </script>
+</body>
+</html>
