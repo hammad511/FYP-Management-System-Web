@@ -1,204 +1,108 @@
-﻿{% extends 'base.html' %}
-
-{% block title %}My Class Schedule{% endblock %}
-
-{% block content %}
-<div class="container mt-4">
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-start gap-3 mb-4">
-        <div>
-            <h2 class="mb-1">Class Schedule</h2>
-            <p class="text-muted mb-0">View your classes, timings and weekly schedule.</p>
-        </div>
-    </div>
-
-    <div class="row g-3 mb-4">
-        <div class="col-sm-6 col-xl-3">
-            <div class="card h-100 shadow-sm">
-                <div class="card-body">
-                    <div class="d-flex align-items-center gap-3 mb-3">
-                        <span class="badge bg-primary bg-opacity-10 text-primary p-3 rounded-3"><i class="bi bi-calendar-day fs-4"></i></span>
-                        <div>
-                            <p class="text-muted small mb-1">Today's Classes</p>
-                            <h4 class="mb-0">{{ today_class_count }}</h4>
-                        </div>
-                    </div>
-                    <p class="mb-0 text-muted">{{ today_message }}</p>
-                </div>
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weekly Schedule - FYP Student</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+    <link href="{{ url_for('static', filename='css/modern-ui.css') }}" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/fyp-unified.css') }}" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body class="fyp-shell role-student">
+    <nav class="navbar navbar-expand-lg">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="{{ url_for('dashboard_student') }}">
+                <span class="brand-mark"><i class="bi bi-mortarboard-fill"></i></span>
+                <span>FYP Student</span>
+            </a>
+            <div class="d-flex align-items-center gap-2 ms-auto">
+                <a href="{{ url_for('dashboard_student') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Back to Dashboard</a>
             </div>
         </div>
-        <div class="col-sm-6 col-xl-3">
-            <div class="card h-100 shadow-sm">
-                <div class="card-body">
-                    <div class="d-flex align-items-center gap-3 mb-3">
-                        <span class="badge bg-success bg-opacity-10 text-success p-3 rounded-3"><i class="bi bi-calendar-check fs-4"></i></span>
-                        <div>
-                            <p class="text-muted small mb-1">This Week</p>
-                            <h4 class="mb-0">{{ week_class_count }}</h4>
-                        </div>
-                    </div>
-                    <p class="mb-0 text-muted">Total classes scheduled this week.</p>
+    </nav>
+
+    <div class="fyp-hero">
+        <div class="container-fluid">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div>
+                    <h1><i class="bi bi-calendar-week me-2"></i>Weekly Class &amp; Viva Schedule</h1>
+                    <p>{{ today_message }}</p>
                 </div>
-            </div>
-        </div>
-        <div class="col-sm-6 col-xl-3">
-            <div class="card h-100 shadow-sm">
-                <div class="card-body">
-                    <div class="d-flex align-items-center gap-3 mb-3">
-                        <span class="badge bg-warning bg-opacity-10 text-warning p-3 rounded-3"><i class="bi bi-clock fs-4"></i></span>
-                        <div>
-                            <p class="text-muted small mb-1">Total Hours</p>
-                            <h4 class="mb-0">{{ total_hours }}</h4>
-                        </div>
-                    </div>
-                    <p class="mb-0 text-muted">Hours scheduled this week.</p>
-                </div>
-            </div>
-        </div>
-        <div class="col-sm-6 col-xl-3">
-            <div class="card h-100 shadow-sm">
-                <div class="card-body">
-                    <div class="d-flex align-items-center gap-3 mb-3">
-                        <span class="badge bg-secondary bg-opacity-10 text-secondary p-3 rounded-3"><i class="bi bi-door-open fs-4"></i></span>
-                        <div>
-                            <p class="text-muted small mb-1">Free Periods</p>
-                            <h4 class="mb-0">{{ free_periods }}</h4>
-                        </div>
-                    </div>
-                    <p class="mb-0 text-muted">Available slots this week.</p>
+                <div class="btn-group">
+                    <a href="{{ url_for('student_schedule', week=week_offset - 1) }}" class="btn btn-light btn-sm"><i class="bi bi-chevron-left"></i> Prev Week</a>
+                    <a href="{{ url_for('student_schedule', week=0) }}" class="btn btn-light btn-sm fw-semibold">This Week</a>
+                    <a href="{{ url_for('student_schedule', week=week_offset + 1) }}" class="btn btn-light btn-sm">Next Week <i class="bi bi-chevron-right"></i></a>
                 </div>
             </div>
         </div>
     </div>
 
-    <div class="row g-3 mb-4">
-        <div class="col-lg-6">
-            <div class="card h-100 shadow-sm">
-                <div class="card-header bg-white d-flex justify-content-between align-items-center">
-                    <div>
-                        <h5 class="mb-0">Today's Classes</h5>
-                        <small class="text-muted">{{ today }}</small>
-                    </div>
-                    <span class="badge bg-primary bg-opacity-10 text-primary">{{ today_class_count }} class{{ 'es' if today_class_count != 1 else '' }}</span>
-                </div>
-                <div class="card-body">
-                    {% if today_schedules %}
-                    <div class="list-group list-group-flush">
-                        {% for schedule in today_schedules %}
-                        <div class="list-group-item px-0 py-3 border-0">
-                            <div class="d-flex justify-content-between align-items-start mb-2">
-                                <div>
-                                    <h6 class="mb-1">{{ schedule.subject }}</h6>
-                                    <p class="mb-1 text-muted">{{ schedule.class_name }}</p>
-                                </div>
-                                <span class="badge bg-{{ 'success' if schedule.status == 'Ongoing' else 'info' if schedule.status == 'Upcoming' else 'secondary' }} rounded-pill">{{ schedule.status }}</span>
-                            </div>
-                            <p class="mb-1"><i class="bi bi-clock me-1"></i>{{ schedule.time }}</p>
-                            <p class="mb-1"><i class="bi bi-geo-alt me-1"></i>{{ schedule.room }}</p>
-                            <small class="text-muted"><i class="bi bi-person me-1"></i>{{ schedule.teacher }}</small>
-                        </div>
-                        {% endfor %}
-                    </div>
-                    {% else %}
-                    <div class="text-center py-5 text-muted">
-                        <i class="bi bi-calendar-x fs-1"></i>
-                        <p class="mt-3 mb-0">No classes scheduled for today.</p>
-                    </div>
-                    {% endif %}
-                </div>
-            </div>
+    <div class="container-fluid py-4 px-4">
+        <div class="kpi-grid-4">
+            <div class="fyp-kpi-card" style="--kpi-accent:#0284c7;"><div class="kpi-label">Today's Classes</div><div class="kpi-value mt-2">{{ today_class_count }}</div></div>
+            <div class="fyp-kpi-card" style="--kpi-accent:#10b981;"><div class="kpi-label">Weekly Classes</div><div class="kpi-value mt-2">{{ week_class_count }}</div></div>
+            <div class="fyp-kpi-card" style="--kpi-accent:#f59e0b;"><div class="kpi-label">Total Hours / Week</div><div class="kpi-value mt-2">{{ total_hours }}h</div></div>
+            <div class="fyp-kpi-card" style="--kpi-accent:#8b5cf6;"><div class="kpi-label">Scheduled Vivas</div><div class="kpi-value mt-2">{{ student_vivas|length }}</div></div>
         </div>
-        <div class="col-lg-6">
-            <div class="card h-100 shadow-sm">
-                <div class="card-header bg-white d-flex justify-content-between align-items-center">
-                    <div>
-                        <h5 class="mb-0">Tomorrow's Classes</h5>
-                        <small class="text-muted">{{ tomorrow }}</small>
-                    </div>
-                    <span class="badge bg-success bg-opacity-10 text-success">Upcoming</span>
-                </div>
-                <div class="card-body">
-                    {% if tomorrow_schedules %}
-                    <div class="list-group list-group-flush">
-                        {% for schedule in tomorrow_schedules %}
-                        <div class="list-group-item px-0 py-3 border-0">
-                            <div class="d-flex justify-content-between align-items-start mb-2">
-                                <div>
-                                    <h6 class="mb-1">{{ schedule.subject }}</h6>
-                                    <p class="mb-1 text-muted">{{ schedule.class_name }}</p>
-                                </div>
-                                <span class="badge bg-info rounded-pill">{{ schedule.status }}</span>
-                            </div>
-                            <p class="mb-1"><i class="bi bi-clock me-1"></i>{{ schedule.time }}</p>
-                            <p class="mb-1"><i class="bi bi-geo-alt me-1"></i>{{ schedule.room }}</p>
-                            <small class="text-muted"><i class="bi bi-person me-1"></i>{{ schedule.teacher }}</small>
-                        </div>
-                        {% endfor %}
-                    </div>
-                    {% else %}
-                    <div class="text-center py-5 text-muted">
-                        <i class="bi bi-calendar-x fs-1"></i>
-                        <p class="mt-3 mb-0">No classes scheduled for tomorrow.</p>
-                    </div>
-                    {% endif %}
-                </div>
-            </div>
-        </div>
-    </div>
 
-    <div class="card shadow-sm mb-4">
-        <div class="card-header bg-white d-flex justify-content-between align-items-center">
-            <h5 class="mb-0">Weekly Schedule</h5>
-            <div class="btn-group btn-group-sm" role="group" aria-label="Week navigation">
-                <button type="button" class="btn btn-outline-secondary">&lt;</button>
-                <button type="button" class="btn btn-outline-secondary">Today</button>
-                <button type="button" class="btn btn-outline-secondary">&gt;</button>
-            </div>
-        </div>
-        <div class="card-body p-0">
-            <div class="table-responsive">
-                <table class="table table-borderless mb-0 align-middle">
-                    <thead class="bg-light">
-                        <tr>
-                            <th class="text-muted" style="width: 120px;">Time</th>
-                            {% for label in week_labels %}
-                            <th class="text-center">
-                                <div class="fw-semibold">{{ label.day }}</div>
-                                <div class="text-muted small">{{ label.date }}</div>
-                            </th>
+        {% if student_vivas %}
+        <div class="card mb-4">
+            <div class="card-header"><h5 class="mb-0"><i class="bi bi-calendar-check me-2 text-primary"></i>Upcoming Viva Defenses</h5></div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead><tr><th>Date</th><th>Time</th><th>Room</th><th>Evaluator</th><th>Status</th></tr></thead>
+                        <tbody>
+                            {% for v in student_vivas %}
+                            <tr>
+                                <td class="fw-semibold">{{ v.scheduled_date.strftime('%d %b %Y') }}</td>
+                                <td>{{ v.scheduled_time }} ({{ v.duration_minutes }}m)</td>
+                                <td><span class="badge bg-info-subtle text-info">{{ v.location or 'TBA' }}</span></td>
+                                <td>{{ (v.teacher.first_name ~ ' ' ~ v.teacher.last_name) if v.teacher else 'TBA' }}</td>
+                                <td><span class="badge bg-primary">{{ v.status }}</span></td>
+                            </tr>
                             {% endfor %}
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for time_range in ['08:00 AM', '09:00 AM', '10:00 AM', '11:00 AM', '12:00 PM', '01:00 PM', '02:00 PM', '03:00 PM', '04:00 PM'] %}
-                        <tr>
-                            <td class="text-muted small">{{ time_range }}</td>
-                            {% for day in days %}
-                            <td style="min-width: 180px;">
-                                {% for schedule in schedules_by_day[day] %}
-                                    {% if schedule.time.startswith(time_range[:5]) %}
-                                    <div class="card border-0 shadow-sm mb-2 bg-light">
-                                        <div class="card-body p-3">
-                                            <h6 class="mb-1">{{ schedule.subject }}</h6>
-                                            <p class="mb-1 text-muted small">{{ schedule.time }}</p>
-                                            <p class="mb-1 text-muted small"><i class="bi bi-geo-alt me-1"></i>{{ schedule.room }}</p>
-                                            <small class="text-muted"><i class="bi bi-person me-1"></i>{{ schedule.teacher }}</small>
-                                        </div>
-                                    </div>
-                                    {% endif %}
-                                {% endfor %}
-                            </td>
-                            {% endfor %}
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+                        </tbody>
+                    </table>
+                </div>
             </div>
+        </div>
+        {% endif %}
+
+        <!-- Complete 7-Day Schedule Cards (handles ALL 24h & :30 slots accurately!) -->
+        <div class="row g-3">
+            {% for wl in week_labels %}
+            {% set day_list = schedules_by_day.get(wl.day, []) %}
+            <div class="col-md-6 col-xl-4">
+                <div class="card h-100 {{ 'border-primary' if wl.day == today else '' }}">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <span class="fw-bold">{{ wl.day }} {% if wl.day == today %}<span class="badge bg-primary ms-1">Today</span>{% endif %}</span>
+                        <span class="small text-muted">{{ wl.date }}</span>
+                    </div>
+                    <div class="card-body">
+                        {% if day_list %}
+                            {% for sc in day_list %}
+                            <div class="p-2 rounded-3 bg-light border mb-2">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <strong class="text-primary small">{{ sc.time }}</strong>
+                                    <span class="badge bg-white text-dark border">{{ sc.room }}</span>
+                                </div>
+                                <div class="fw-semibold">{{ sc.subject }}</div>
+                                <div class="small text-muted">{{ sc.teacher }}</div>
+                            </div>
+                            {% endfor %}
+                        {% else %}
+                            <div class="text-center py-3 text-muted small">No classes scheduled</div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
         </div>
     </div>
 
-    <div class="alert alert-info d-flex align-items-center gap-3">
-        <i class="bi bi-info-circle"></i>
-        <div>Note: Schedule is subject to change. Please check regularly for updates.</div>
-    </div>
-</div>
-{% endblock %}
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

@@ -475,6 +475,15 @@
                 FYP Management System
             </a>
             <div class="nav-buttons">
+                {% if current_user.is_authenticated %}
+                <a href="{{ url_for('dashboard') }}" class="btn-hero btn-hero-primary" style="padding:0.55rem 1.25rem;font-size:0.9rem;">
+                    <i class="bi bi-grid-1x2"></i> Go to Dashboard
+                </a>
+                {% else %}
+                <a href="{{ url_for('login') }}" class="btn-hero btn-hero-primary" style="padding:0.55rem 1.25rem;font-size:0.9rem;">
+                    <i class="bi bi-box-arrow-in-right"></i> Sign In
+                </a>
+                {% endif %}
             </div>
         </div>
     </nav>
@@ -544,8 +553,8 @@
                     <div class="col-md-6 col-lg-3 fade-up">
                         <div class="feature-card">
                             <div class="icon-box"><i class="bi bi-easel2-fill"></i></div>
-                            <h3>Teachers</h3>
-                            <p>Manage student groups, update project statuses, and schedule vivas with smart AI assistance.</p>
+                            <h3>Coordinators</h3>
+                            <p>Form student groups, approve proposals, evaluate progress, and schedule viva defenses cleanly.</p>
                         </div>
                     </div>
                     <div class="col-md-6 col-lg-3 fade-up">
@@ -577,8 +586,8 @@
                     <div class="col-md-4 fade-up">
                         <div class="step-card">
                             <div class="step-number">1</div>
-                            <h4>Create Account</h4>
-                            <p>Sign up with your university email and select your role — student, teacher, or supervisor.</p>
+                            <h4>Sign In to Your Role</h4>
+                            <p>Log in with your institutional account provisioned by the university administrator.</p>
                         </div>
                     </div>
                     <div class="col-md-4 fade-up">
@@ -604,9 +613,9 @@
             <div class="container">
                 <div class="cta-box fade-up">
                     <h2>Ready to Simplify Your FYP Journey?</h2>
-                    <p>Join your classmates and cordinator on the platform built for final year projects.</p>
-                    <a href="{{ url_for('signup') }}" class="btn-cta">
-                        <i class="bi bi-arrow-right-circle-fill"></i> Get Started Now
+                    <p>Join your classmates, supervisors, and coordinators on the platform built for final year projects.</p>
+                    <a href="{{ url_for('dashboard') if current_user.is_authenticated else url_for('login') }}" class="btn-cta">
+                        <i class="bi bi-arrow-right-circle-fill"></i> {{ 'Open Your Dashboard' if current_user.is_authenticated else 'Sign In Now' }}
                     </a>
                 </div>
             </div>
@@ -618,9 +627,8 @@
         <div class="container d-flex flex-column flex-md-row align-items-center justify-content-between">
             <p>&copy; 2026 FYP Management System. All rights reserved. Developed by Hammad Ali Tariq</p>
             <div class="footer-links mt-2 mt-md-0">
-                <a href="#">Privacy</a>
-                <a href="#">Terms</a>
-                <a href="#">Contact</a>
+                <a href="{{ url_for('login') }}">Portal Login</a>
+                <a href="{{ url_for('forgot_password') }}">Reset Password</a>
             </div>
         </div>
     </footer>

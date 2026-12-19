@@ -1044,22 +1044,38 @@ def dashboard_update_data():
     try:
         if role == 'admin':
             updated_data = {
-                'users_count': User.query.count(),
-                'projects_count': StudentGroup.query.filter(StudentGroup.project_title != 'Pending Project Details').count(),
+                'users_count': User.query.filter(User.role != 'admin').count(),
+                'projects_count': StudentGroup.query.count(),
                 'groups_count': StudentGroup.query.count(),
                 'recent_activity': 'Updated activity feed'
             }
         elif role in ['cordinator', 'teacher']:
-            student_groups = StudentGroup.query.filter_by(supervisor_id=user_id).all()
+            dept_group_ids = []
+            if current_user.department:
+                dept_lower = current_user.department.strip().lower()
+                dept_student_ids = [
+                    u.id for u in User.query.filter_by(role='student').all()
+                    if u.department and u.department.strip().lower() == dept_lower
+                ]
+                if dept_student_ids:
+                    dept_group_ids = [
+                        gid for (gid,) in db.session.query(GroupMember.group_id)
+                        .filter(GroupMember.user_id.in_(dept_student_ids)).distinct().all()
+                    ]
             updated_data = {
-                'groups_count': len(student_groups),
+                'groups_count': len(dept_group_ids),
                 'pending_tasks': 'Updated pending tasks'
             }
         elif role == 'supervisor':
-            student_groups = StudentGroup.query.filter_by(supervisor_id=user_id).all()
-            all_remarks = Remark.query.filter(Remark.group_id.in_([g.id for g in student_groups])).count()
+            all_sup_groups = StudentGroup.query.filter_by(supervisor_id=user_id).all()
+            approved_group_ids = []
+            for g in all_sup_groups:
+                lp = ProjectProposal.query.filter_by(group_id=g.id).order_by(ProjectProposal.created_at.desc()).first()
+                if lp and lp.status == 'Approved':
+                    approved_group_ids.append(g.id)
+            all_remarks = Remark.query.filter(Remark.group_id.in_(approved_group_ids)).count() if approved_group_ids else 0
             updated_data = {
-                'groups_count': len(student_groups),
+                'groups_count': len(approved_group_ids),
                 'remarks_count': all_remarks,
                 'pending_submissions': 'Updated submissions'
             }
@@ -1067,7 +1083,10 @@ def dashboard_update_data():
             student_group_membership = GroupMember.query.filter_by(user_id=user_id).first()
             if student_group_membership:
                 student_group = StudentGroup.query.get(student_group_membership.group_id)
-                assigned_works = AssignedWork.query.filter_by(group_id=student_group.id).all() if student_group else []
+                assigned_works = AssignedWork.query.filter(
+                    AssignedWork.group_id == student_group.id,
+                    db.or_(AssignedWork.assigned_to == user_id, AssignedWork.assigned_to == None)
+                ).all() if student_group else []
                 updated_data = {
                     'assigned_work_total': len(assigned_works),
                     'assigned_work_pending': sum(1 for w in assigned_works if w.status in ('Pending', 'In Progress')),
@@ -1075,7 +1094,7 @@ def dashboard_update_data():
                     'assigned_work_overdue': sum(1 for w in assigned_works if w.status == 'Overdue')
                 }
             else:
-                updated_data = {'assigned_work_total': 0}
+                updated_data = {'assigned_work_total': 0, 'assigned_work_pending': 0}
         else:
             updated_data = {}
         return jsonify(updated_data)
@@ -1225,89 +1244,9 @@ def login_modern():
 @rate_limit('5 per minute')
 def signup():
     if current_user.is_authenticated:
-        return redirect(url_for('index'))
-    
-    if request.method == 'POST':
-        email = request.form.get('email')
-        password = request.form.get('password')
-        confirm_password = request.form.get('confirmPassword')
-        first_name = request.form.get('firstName')
-        last_name = request.form.get('lastName')
-        role = request.form.get('role')
-        username = request.form.get('username')
-        
-        # Get extended fields
-        program = request.form.get('program')
-        semester = request.form.get('semester')
-        highest_degree = request.form.get('highestDegree')
-        specialization = request.form.get('specialization')
-        affiliation = request.form.get('affiliation')
-        other_affiliation = request.form.get('otherAffiliation')
-        
-        # Validate role - only allow student and cordinator, not supervisor/admin
-        allowed_roles = ['student', 'cordinator']
-        if role not in allowed_roles:
-            flash(f'Invalid role. Allowed roles: {", ".join(allowed_roles)}', 'danger')
-            return render_template('signup.html')
-        
-        # Validate password
-        if len(password) < 8:
-            flash('Password must be at least 8 characters long', 'danger')
-            return render_template('signup.html')
-        
-        if password != confirm_password:
-            flash('Passwords do not match', 'danger')
-            return render_template('signup.html')
-        
-        existing_user = User.query.filter_by(email=email).first()
-        if existing_user:
-            flash(f'Email already registered. You are registered as a {existing_user.role}. Please login.', 'danger')
-            return render_template('signup.html')
-            
-        # Check cordinator username if registering as cordinator
-        if role == 'cordinator':
-            if not username:
-                flash('Username is required for cordinator accounts', 'danger')
-                return render_template('signup.html')
-            
-            teacher_username = TeacherUsername.query.filter_by(username=username.lower()).first()
-            if not teacher_username:
-                flash('Invalid cordinator username. Please contact an administrator.', 'danger')
-                return render_template('signup.html')
-            
-            if teacher_username.is_used:
-                flash('This cordinator username is already in use', 'danger')
-                return render_template('signup.html')
-        
-        user = User(
-            email=email,
-            first_name=first_name,
-            last_name=last_name,
-            role=role,
-            program=program,
-            semester=semester,
-            highest_degree=highest_degree,
-            specialization=specialization,
-            affiliation=affiliation,
-            other_affiliation=other_affiliation
-        )
-        user.set_password(password)
-        
-        db.session.add(user)
-        db.session.commit()
-        
-        # Mark cordinator username as used if applicable
-        if role == 'cordinator' and username:
-            teacher_username = TeacherUsername.query.filter_by(username=username.lower()).first()
-            if teacher_username:
-                teacher_username.is_used = True
-                teacher_username.user_id = user.id
-        db.session.commit()
-        
-        flash('Account created successfully! Please login.', 'success')
-        return redirect(url_for('login'))
-    
-    return render_template('signup.html')
+        return redirect(url_for('dashboard'))
+    flash('Accounts are created by your Administrator. Please sign in with your institutional credentials.', 'info')
+    return redirect(url_for('login'))
 
 @app.route('/logout')
 @login_required
@@ -1318,8 +1257,61 @@ def logout():
 @app.route('/profile')
 @login_required
 def profile():
-    """Display user profile page"""
-    return render_template('profile.html', user=current_user)
+    """Display user profile page with extended metadata."""
+    if current_user.role == 'admin':
+        return redirect(url_for('admin_profile'))
+    student_group = None
+    supervisor_user = None
+    if current_user.role == 'student':
+        membership = GroupMember.query.filter_by(user_id=current_user.id).first()
+        if membership:
+            student_group = StudentGroup.query.get(membership.group_id)
+            if student_group and student_group.supervisor_id:
+                supervisor_user = User.query.get(student_group.supervisor_id)
+    return render_template('profile.html', user=current_user, student_group=student_group, supervisor_user=supervisor_user)
+
+@app.route('/profile/change_password', methods=['POST'])
+@login_required
+def profile_change_password():
+    """Allow any authenticated user to change their own password."""
+    current_password = request.form.get('current_password', '')
+    new_password = request.form.get('new_password', '')
+    confirm_password = request.form.get('confirm_password', '')
+
+    if not current_user.check_password(current_password):
+        flash('Current password is incorrect.', 'danger')
+        return redirect(url_for('profile'))
+    if len(new_password) < 8:
+        flash('New password must be at least 8 characters long.', 'danger')
+        return redirect(url_for('profile'))
+    if new_password != confirm_password:
+        flash('New passwords do not match.', 'danger')
+        return redirect(url_for('profile'))
+    if new_password == current_password:
+        flash('New password must be different from your current password.', 'danger')
+        return redirect(url_for('profile'))
+
+    try:
+        current_user.set_password(new_password)
+        db.session.commit()
+        flash('Your password has been updated successfully.', 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error updating password: {str(e)}', 'danger')
+    return redirect(url_for('profile'))
+
+@app.route('/notifications/mark_read', methods=['POST'])
+@login_required
+def mark_notifications_read():
+    """Mark all unread notifications for the current user as read."""
+    try:
+        Notification.query.filter_by(user_id=current_user.id, is_read=False).update({'is_read': True})
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        return jsonify({'success': True})
+    return redirect(request.referrer or url_for('dashboard'))
 
 @app.route('/dashboard')
 @login_required
@@ -1525,29 +1517,93 @@ def dashboard_cordinator():
     # Get submissions for supervised groups
     all_submissions = Submission.query.filter(Submission.group_id.in_(supervised_group_ids)).order_by(Submission.created_at.desc()).all() if supervised_group_ids else []
 
-    # Compute pending groups (groups with no submissions) and late submissions placeholder
+    # Compute pending groups (groups with no submissions) and overdue works
     submission_group_ids = {s.group_id for s in all_submissions} if all_submissions else set()
+    submitted_groups_count = len(submission_group_ids)
     pending_groups_calc = [g for g in department_groups if g.id not in submission_group_ids] if department_groups else []
+    late_submissions_calc = [w for w in all_assigned_works if w.is_overdue]
 
-    # Late submissions: not explicitly tracked on Submission model; leave empty or derive from other data later
-    late_submissions_calc = []
-    
-    # Get project proposals pending for this coordinator
-    pending_proposals = ProjectProposal.query.filter_by(
-        coordinator_id=current_user.id,
-        status='Pending'
+    # Department supervisors, evaluators, rooms & resources for Coordinator actions
+    dept_lower_check = current_user.department.strip().lower() if current_user.department else None
+    all_supervisors_list = User.query.filter(User.role == 'supervisor').order_by(User.first_name.asc()).all()
+    if dept_lower_check:
+        department_supervisors = [
+            s for s in all_supervisors_list
+            if s.department and s.department.strip().lower() == dept_lower_check
+        ] or all_supervisors_list
+    else:
+        department_supervisors = all_supervisors_list
+
+    department_evaluators = User.query.filter(User.role.in_(['supervisor', 'cordinator', 'teacher'])).order_by(User.first_name.asc()).all()
+    if dept_lower_check:
+        dept_evals = [e for e in department_evaluators if e.department and e.department.strip().lower() == dept_lower_check]
+        if dept_evals:
+            department_evaluators = dept_evals
+
+    all_rooms = Room.query.order_by(Room.name.asc()).all()
+    coordinator_resources = Resource.query.order_by(Resource.created_at.desc()).all()
+
+    # Get project proposals for this coordinator (including department proposals where coordinator_id was None)
+    dept_proposals_all = ProjectProposal.query.filter(
+        db.or_(
+            ProjectProposal.coordinator_id == current_user.id,
+            db.and_(
+                ProjectProposal.coordinator_id == None,
+                ProjectProposal.group_id.in_(supervised_group_ids) if supervised_group_ids else False
+            )
+        )
     ).order_by(ProjectProposal.created_at.desc()).all()
-    
-    approved_proposals = ProjectProposal.query.filter_by(
-        coordinator_id=current_user.id,
-        status='Approved'
-    ).order_by(ProjectProposal.created_at.desc()).all()
-    
-    rejected_proposals = ProjectProposal.query.filter_by(
-        coordinator_id=current_user.id,
-        status='Rejected'
-    ).order_by(ProjectProposal.created_at.desc()).all()
-    
+    pending_proposals = [p for p in dept_proposals_all if p.status == 'Pending']
+    approved_proposals = [p for p in dept_proposals_all if p.status == 'Approved']
+    rejected_proposals = [p for p in dept_proposals_all if p.status == 'Rejected']
+
+    # Build interactive Chart.js datasets for Coordinator dashboard
+    status_counts = {'Pending': 0, 'Accepted': 0, 'Conditionally Accepted': 0, 'Deferred': 0, 'Completed': 0}
+    progress_buckets = [0, 0, 0, 0]
+    for g in department_groups:
+        ps = all_project_statuses.get(g.id)
+        st = ps.status if ps and ps.status in status_counts else 'Pending'
+        status_counts[st] += 1
+        pd = all_project_details.get(g.id)
+        prog = pd.progress if pd and pd.progress is not None else 0
+        if prog <= 25:
+            progress_buckets[0] += 1
+        elif prog <= 50:
+            progress_buckets[1] += 1
+        elif prog <= 75:
+            progress_buckets[2] += 1
+        else:
+            progress_buckets[3] += 1
+
+    sup_workload_labels = []
+    sup_workload_counts = []
+    for sup in department_supervisors[:8]:
+        sup_workload_labels.append(f"{sup.first_name} {sup.last_name}".strip())
+        sup_workload_counts.append(sum(1 for g in department_groups if g.supervisor_id == sup.id))
+
+    coordinator_chart_data = {
+        'group_statuses': {
+            'labels': ['Pending', 'Accepted', 'Conditional', 'Deferred', 'Completed'],
+            'values': [status_counts['Pending'], status_counts['Accepted'], status_counts['Conditionally Accepted'], status_counts['Deferred'], status_counts['Completed']],
+        },
+        'supervisor_workload': {
+            'labels': sup_workload_labels,
+            'values': sup_workload_counts,
+        },
+        'progress_buckets': {
+            'labels': ['0–25%', '26–50%', '51–75%', '76–100%'],
+            'values': progress_buckets,
+        },
+        'proposals': {
+            'labels': ['Pending', 'Approved', 'Rejected'],
+            'values': [len(pending_proposals), len(approved_proposals), len(rejected_proposals)],
+        },
+        'students_split': {
+            'labels': ['Grouped', 'Ungrouped'],
+            'values': [max(department_student_count - department_unassigned_count, 0), department_unassigned_count],
+        }
+    }
+
     return render_template('dashboard_cordinator.html', 
                           current_user=current_user,
                           coordinator_department=coordinator_department,
@@ -1557,6 +1613,13 @@ def dashboard_cordinator():
                           department_unassigned_count=department_unassigned_count,
                           department_groups=department_groups,
                           department_unassigned_students=department_unassigned_students,
+                          department_supervisors=department_supervisors,
+                          department_evaluators=department_evaluators,
+                          all_rooms=all_rooms,
+                          resources=coordinator_resources,
+                          today_date_str=today_date.strftime('%Y-%m-%d'),
+                          submitted_groups_count=submitted_groups_count,
+                          coordinator_chart_data=coordinator_chart_data,
                           groups=department_groups,
                           created_groups=created_groups,
                           active_groups=active_groups,
@@ -1585,6 +1648,187 @@ def dashboard_cordinator():
                           pending_proposals=pending_proposals,
                           approved_proposals=approved_proposals,
                           rejected_proposals=rejected_proposals)
+
+def _coordinator_owns_group(group, coordinator_user):
+    """Return True if a group belongs to the coordinator's department (or coordinator has no department set)."""
+    if not group:
+        return False
+    if coordinator_user.role == 'admin':
+        return True
+    if not coordinator_user.department:
+        return True
+    dept_lower = coordinator_user.department.strip().lower()
+    if group.supervisor and group.supervisor.department and group.supervisor.department.strip().lower() == dept_lower:
+        return True
+    for m in group.members:
+        if m.user and m.user.department and m.user.department.strip().lower() == dept_lower:
+            return True
+    return False
+
+@app.route('/coordinator/schedule_viva', methods=['POST'])
+@login_required
+def coordinator_schedule_viva():
+    """Coordinator schedules a Viva examination for a department group using Admin-configured rooms."""
+    if current_user.role not in ('cordinator', 'teacher'):
+        flash('Only coordinators can schedule vivas.', 'danger')
+        return redirect(url_for('dashboard'))
+
+    group_id = request.form.get('group_id', type=int)
+    teacher_id = request.form.get('teacher_id', type=int)
+    scheduled_date_str = request.form.get('scheduled_date', '').strip()
+    scheduled_time = request.form.get('scheduled_time', '').strip()
+    duration_minutes = request.form.get('duration_minutes', 30, type=int)
+    location = request.form.get('location', '').strip()
+    notes = request.form.get('notes', '').strip()
+
+    if not all([group_id, teacher_id, scheduled_date_str, scheduled_time, location]):
+        flash('Group, evaluator, date, time, and room are required to schedule a viva.', 'danger')
+        return redirect(url_for('dashboard_cordinator') + '#schedule')
+
+    group = StudentGroup.query.get_or_404(group_id)
+    if not _coordinator_owns_group(group, current_user):
+        flash('Access denied. This group is outside your department.', 'danger')
+        return redirect(url_for('dashboard_cordinator') + '#schedule')
+
+    try:
+        scheduled_date = datetime.datetime.strptime(scheduled_date_str, '%Y-%m-%d').date()
+    except ValueError:
+        flash('Invalid date format.', 'danger')
+        return redirect(url_for('dashboard_cordinator') + '#schedule')
+
+    try:
+        viva = Viva(
+            group_id=group.id,
+            teacher_id=teacher_id,
+            scheduled_date=scheduled_date,
+            scheduled_time=scheduled_time,
+            duration_minutes=max(15, min(180, duration_minutes or 30)),
+            location=location,
+            status='Scheduled',
+            notes=notes or None
+        )
+        db.session.add(viva)
+        # Ensure evaluator has a ProjectStatus tracking row if none exists
+        existing_ps = ProjectStatus.query.filter_by(group_id=group.id, teacher_id=teacher_id).first()
+        if not existing_ps:
+            db.session.add(ProjectStatus(group_id=group.id, teacher_id=teacher_id, status='Pending'))
+        # Notify all students in the group
+        for member in group.members:
+            db.session.add(Notification(
+                user_id=member.user_id,
+                message=f"Viva scheduled for {group.group_id} on {scheduled_date.strftime('%d %b %Y')} at {scheduled_time} in {location}.",
+                notification_type='viva_scheduled',
+                is_read=False
+            ))
+        db.session.commit()
+        flash(f'Viva scheduled for {group.group_id} on {scheduled_date.strftime("%d %b %Y")} at {scheduled_time}.', 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error scheduling viva: {str(e)}', 'danger')
+    return redirect(url_for('dashboard_cordinator') + '#schedule')
+
+@app.route('/coordinator/delete_viva/<int:viva_id>', methods=['POST'])
+@login_required
+def coordinator_delete_viva(viva_id):
+    """Coordinator cancels/deletes a scheduled Viva for a department group."""
+    if current_user.role not in ('cordinator', 'teacher'):
+        flash('Access denied.', 'danger')
+        return redirect(url_for('dashboard'))
+
+    viva = Viva.query.get_or_404(viva_id)
+    if not _coordinator_owns_group(viva.group, current_user):
+        flash('Access denied. This viva is outside your department.', 'danger')
+        return redirect(url_for('dashboard_cordinator') + '#schedule')
+
+    try:
+        db.session.delete(viva)
+        db.session.commit()
+        flash('Viva schedule removed successfully.', 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error removing viva: {str(e)}', 'danger')
+    return redirect(url_for('dashboard_cordinator') + '#schedule')
+
+@app.route('/coordinator/evaluate_group', methods=['POST'])
+@login_required
+def coordinator_evaluate_group():
+    """Coordinator updates official evaluation status & feedback for a department group."""
+    if current_user.role not in ('cordinator', 'teacher'):
+        flash('Access denied.', 'danger')
+        return redirect(url_for('dashboard'))
+
+    group_id = request.form.get('group_id', type=int)
+    status = request.form.get('status', 'Pending').strip()
+    feedback = request.form.get('feedback', '').strip()
+    student_feedback = request.form.get('student_feedback', '').strip()
+
+    group = StudentGroup.query.get_or_404(group_id)
+    if not _coordinator_owns_group(group, current_user):
+        flash('Access denied. Group is outside your department.', 'danger')
+        return redirect(url_for('dashboard_cordinator') + '#evaluations')
+
+    if status not in ('Pending', 'Accepted', 'Conditionally Accepted', 'Deferred', 'Completed'):
+        flash('Invalid evaluation status.', 'danger')
+        return redirect(url_for('dashboard_cordinator') + '#evaluations')
+
+    try:
+        ps = ProjectStatus.query.filter_by(group_id=group.id, teacher_id=current_user.id).first()
+        if not ps:
+            ps = ProjectStatus(
+                group_id=group.id,
+                teacher_id=current_user.id,
+                status=status,
+                feedback=feedback or None,
+                student_feedback=student_feedback or None
+            )
+            db.session.add(ps)
+        else:
+            ps.status = status
+            if feedback:
+                ps.feedback = feedback
+            if student_feedback:
+                ps.student_feedback = student_feedback
+        db.session.commit()
+        flash(f'Evaluation updated for {group.group_id}: {status}.', 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error saving evaluation: {str(e)}', 'danger')
+    return redirect(url_for('dashboard_cordinator') + '#evaluations')
+
+@app.route('/coordinator/export_report', methods=['GET'])
+@login_required
+def coordinator_export_report():
+    """Export department FYP status report as CSV."""
+    if current_user.role not in ('cordinator', 'teacher'):
+        flash('Access denied.', 'danger')
+        return redirect(url_for('dashboard'))
+
+    import csv, io
+    dept_lower = current_user.department.strip().lower() if current_user.department else None
+    groups = StudentGroup.query.order_by(StudentGroup.group_id.asc()).all()
+    if dept_lower:
+        groups = [g for g in groups if _coordinator_owns_group(g, current_user)]
+
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(['Group ID', 'Project Title', 'Supervisor', 'Members', 'Progress (%)', 'Status', 'Submissions', 'Next Viva'])
+    for g in groups:
+        sup = f"{g.supervisor.first_name} {g.supervisor.last_name}" if g.supervisor else 'Unassigned'
+        members = ', '.join(f"{m.user.first_name} {m.user.last_name}" for m in g.members if m.user)
+        prog = g.details.progress if g.details and g.details.progress is not None else 0
+        latest_ps = sorted(g.statuses, key=lambda s: s.created_at or datetime.datetime.min, reverse=True)[0] if g.statuses else None
+        status = latest_ps.status if latest_ps else 'Pending'
+        subs_count = len(g.submissions) if hasattr(g, 'submissions') else 0
+        vivas = sorted(g.vivas, key=lambda v: v.scheduled_date) if hasattr(g, 'vivas') and g.vivas else []
+        viva_str = f"{vivas[-1].scheduled_date.strftime('%Y-%m-%d')} {vivas[-1].scheduled_time}" if vivas else 'Not Scheduled'
+        writer.writerow([g.group_id, g.project_title, sup, members, prog, status, subs_count, viva_str])
+
+    timestamp = datetime.datetime.now().strftime('%Y%m%d_%H%M%S')
+    return app.response_class(
+        buf.getvalue(),
+        mimetype='text/csv',
+        headers={'Content-Disposition': f'attachment; filename=department_fyp_report_{timestamp}.csv'}
+    )
 
 @app.route('/dashboard_admin')
 @login_required
@@ -2362,6 +2606,85 @@ def dashboard_supervisor():
         members = GroupMember.query.filter_by(group_id=g.id).all()
         group_members[g.id] = [{'id': m.user_id, 'name': f"{m.user.first_name} {m.user.last_name}"} for m in members]
 
+    # Department coordinator contact for Supervisor quick contact link
+    dept_coordinator = None
+    if current_user.department:
+        dept_l = current_user.department.strip().lower()
+        for c in User.query.filter(User.role.in_(['cordinator', 'teacher'])).all():
+            if c.department and c.department.strip().lower() == dept_l:
+                dept_coordinator = c
+                break
+    if not dept_coordinator:
+        dept_coordinator = User.query.filter(User.role.in_(['cordinator', 'teacher'])).first()
+
+    # Build real recent activity & upcoming deadlines for Supervisor
+    recent_supervisor_activity = []
+    for sub in all_submissions[:5]:
+        grp = StudentGroup.query.get(sub.group_id)
+        recent_supervisor_activity.append({
+            'title': f"{grp.group_id if grp else 'Group'}: {sub.title}",
+            'subtitle': f"Submission ({sub.status})",
+            'timestamp': sub.created_at,
+            'icon': 'bi-file-earmark-arrow-up',
+            'color': 'primary'
+        })
+    for rm in all_remarks[:5]:
+        recent_supervisor_activity.append({
+            'title': f"{rm['group_id']}: Remark added",
+            'subtitle': (rm['content'] or '')[:70],
+            'timestamp': rm['timestamp'],
+            'icon': 'bi-chat-left-text',
+            'color': 'success'
+        })
+    recent_supervisor_activity.sort(key=lambda x: x['timestamp'] or dt.datetime.min, reverse=True)
+    recent_supervisor_activity = recent_supervisor_activity[:6]
+
+    today_d = dt.date.today()
+    upcoming_supervisor_deadlines = []
+    for w in all_assigned_works:
+        if w.due_date and w.status != 'Completed':
+            days_left = (w.due_date - today_d).days
+            grp = StudentGroup.query.get(w.group_id)
+            upcoming_supervisor_deadlines.append({
+                'title': w.title,
+                'group_id': grp.group_id if grp else 'Group',
+                'due_date': w.due_date.strftime('%d %b %Y'),
+                'days_left': days_left,
+                'status': w.status,
+                'priority': w.priority or 'Medium'
+            })
+    upcoming_supervisor_deadlines.sort(key=lambda x: x['days_left'])
+    upcoming_supervisor_deadlines = upcoming_supervisor_deadlines[:5]
+
+    # Build interactive Chart.js datasets for Supervisor dashboard
+    task_status_map = {'Pending': 0, 'In Progress': 0, 'Submitted': 0, 'Completed': 0, 'Overdue': 0, 'Needs Revision': 0}
+    for w in all_assigned_works:
+        st = w.status if w.status in task_status_map else 'Pending'
+        task_status_map[st] += 1
+
+    sub_status_map = {'Submitted': 0, 'Reviewed': 0, 'Approved': 0, 'Rejected': 0}
+    for s in all_submissions:
+        st = s.status if s.status in sub_status_map else 'Submitted'
+        sub_status_map[st] += 1
+
+    supervisor_chart_data = {
+        'group_progress': {
+            'labels': [g.group_id for g in student_groups],
+            'values': [
+                all_project_details[g.id].progress if (g.id in all_project_details and all_project_details[g.id].progress is not None) else 0
+                for g in student_groups
+            ]
+        },
+        'task_statuses': {
+            'labels': list(task_status_map.keys()),
+            'values': list(task_status_map.values())
+        },
+        'submission_statuses': {
+            'labels': list(sub_status_map.keys()),
+            'values': list(sub_status_map.values())
+        }
+    }
+
     return render_template('dashboard_supervisor.html', 
                            supervised_groups=student_groups,
                            all_remarks=all_remarks,
@@ -2385,7 +2708,47 @@ def dashboard_supervisor():
                            group_leaders=group_leaders,
                            all_assigned_works=all_assigned_works,
                            group_members=group_members,
+                           dept_coordinator=dept_coordinator,
+                           recent_supervisor_activity=recent_supervisor_activity,
+                           upcoming_supervisor_deadlines=upcoming_supervisor_deadlines,
+                           supervisor_chart_data=supervisor_chart_data,
                            resources=Resource.query.order_by(Resource.created_at.desc()).all())
+
+@app.route('/supervisor/export_report', methods=['GET'])
+@login_required
+def supervisor_export_report():
+    """Export supervised groups report as CSV."""
+    if current_user.role != 'supervisor':
+        flash('Access denied.', 'danger')
+        return redirect(url_for('dashboard'))
+
+    import csv, io
+    groups = StudentGroup.query.filter_by(supervisor_id=current_user.id).all()
+    approved_groups = []
+    for g in groups:
+        lp = ProjectProposal.query.filter_by(group_id=g.id).order_by(ProjectProposal.created_at.desc()).first()
+        if lp and lp.status == 'Approved':
+            approved_groups.append(g)
+
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(['Group ID', 'Project Title', 'Members', 'Progress (%)', 'Evaluation Status', 'Tasks Total', 'Tasks Completed', 'Submissions'])
+    for g in approved_groups:
+        members = ', '.join(f"{m.user.first_name} {m.user.last_name}" for m in g.members if m.user)
+        prog = g.details.progress if g.details and g.details.progress is not None else 0
+        ps = ProjectStatus.query.filter_by(group_id=g.id).order_by(ProjectStatus.created_at.desc()).first()
+        status = ps.status if ps else 'Pending'
+        works = AssignedWork.query.filter_by(group_id=g.id).all()
+        done_works = sum(1 for w in works if w.status == 'Completed')
+        subs = Submission.query.filter_by(group_id=g.id).count()
+        writer.writerow([g.group_id, g.project_title, members, prog, status, len(works), done_works, subs])
+
+    timestamp = datetime.datetime.now().strftime('%Y%m%d_%H%M%S')
+    return app.response_class(
+        buf.getvalue(),
+        mimetype='text/csv',
+        headers={'Content-Disposition': f'attachment; filename=supervisor_groups_report_{timestamp}.csv'}
+    )
 
 @app.route('/dashboard/student')
 @role_required('student')
@@ -2410,29 +2773,14 @@ def dashboard_student():
     if student_group and student_group.supervisor_id:
         supervisor = User.query.get(student_group.supervisor_id)
     
-    # Get remarks/feedback for the group and supervisor-wide group remarks
+    # Get remarks/feedback strictly for this student's own group (no cross-group leakage)
     remarks = []
     if student_group:
-        # Student-specific/group-wide remarks for this group
         own_group_filter = db.and_(
             Remark.group_id == student_group.id,
             db.or_(Remark.student_id == None, Remark.student_id == current_user.id)
         )
-
-        # Include group-wide remarks from other groups supervised by the same supervisor
-        supervisor_group_filter = None
-        if student_group.supervisor_id:
-            same_supervisor_group_ids = [g.id for g in StudentGroup.query.filter_by(supervisor_id=student_group.supervisor_id).all()]
-            if same_supervisor_group_ids:
-                supervisor_group_filter = db.and_(
-                    Remark.group_id.in_(same_supervisor_group_ids),
-                    db.or_(Remark.student_id == None, Remark.student_id == current_user.id)
-                )
-
-        if supervisor_group_filter is not None:
-            remarks = Remark.query.filter(db.or_(own_group_filter, supervisor_group_filter)).order_by(Remark.timestamp.desc()).all()
-        else:
-            remarks = Remark.query.filter(own_group_filter).order_by(Remark.timestamp.desc()).all()
+        remarks = Remark.query.filter(own_group_filter).order_by(Remark.timestamp.desc()).all()
 
     # Compute student remark categories and summary counts for the remarks tab
     student_remarks = []
@@ -2486,9 +2834,10 @@ def dashboard_student():
                 'timestamp': response.timestamp
             })
 
+        teacher_display = f"{remark.teacher.first_name} {remark.teacher.last_name}" if remark.teacher else 'Supervisor'
         student_remarks.append({
             'id': remark.id,
-            'teacher_name': f"{remark.teacher.first_name} {remark.teacher.last_name}" if remark.teacher else 'Supervisor',
+            'teacher_name': teacher_display,
             'student_target': True if remark.student_id else False,
             'remarks_to': 'Individual' if remark.student_id else 'Group',
             'timestamp': remark.timestamp,
@@ -2497,7 +2846,7 @@ def dashboard_student():
             'badge_label': badge_label,
             'badge_class': badge_class,
             'is_submission_remark': is_submission_remark,
-            'search_text': f"{remark.teacher.first_name} {remark.teacher.last_name} {content_lower}",
+            'search_text': f"{teacher_display.lower()} {content_lower}",
             'responses': remark_responses
         })
 
@@ -2521,26 +2870,41 @@ def dashboard_student():
             }
     
     # Organize schedules by day for easier rendering
-    days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']
+    days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
     schedules_by_day = {day: [] for day in days}
-    
+    now_time = dt.datetime.now().time()
+
     for schedule in room_schedules:
         if schedule.time_slot_id in time_slots and schedule.room_id in rooms:
             time_slot = time_slots[schedule.time_slot_id]
+            if time_slot.day not in schedules_by_day:
+                continue
             room = rooms[schedule.room_id]
-            
+
             # Get teacher info if available
             teacher_info = teacher_map.get(f"{schedule.time_slot_id}", None)
             teacher_name = teacher_info['name'] if teacher_info else "No teacher assigned"
             subject = teacher_info['subject'] if teacher_info else schedule.class_name
-            
+
+            sched_status = 'Upcoming'
+            try:
+                st_t = dt.datetime.strptime(time_slot.start_time.strip(), '%H:%M').time()
+                en_t = dt.datetime.strptime(time_slot.end_time.strip(), '%H:%M').time()
+                if st_t <= now_time <= en_t:
+                    sched_status = 'Ongoing'
+                elif now_time > en_t:
+                    sched_status = 'Completed'
+            except ValueError:
+                sched_status = 'Upcoming'
+
             schedules_by_day[time_slot.day].append({
                 'id': schedule.id,
                 'time': f"{time_slot.start_time} - {time_slot.end_time}",
                 'class_name': schedule.class_name,
                 'room': room.name,
                 'teacher': teacher_name,
-                'subject': subject
+                'subject': subject,
+                'status': sched_status
             })
     
     # Sort each day's schedules by time
@@ -2653,6 +3017,40 @@ def dashboard_student():
     if student_group_membership and student_group_membership.is_leader:
         is_group_leader = True
 
+    # Student vivas, project evaluation status, group proposals, notifications & charts
+    student_vivas = []
+    latest_project_status = None
+    group_proposals = []
+    if student_group:
+        student_vivas = Viva.query.filter_by(group_id=student_group.id).order_by(Viva.scheduled_date.asc(), Viva.scheduled_time.asc()).all()
+        latest_project_status = ProjectStatus.query.filter_by(group_id=student_group.id).order_by(ProjectStatus.created_at.desc()).first()
+        group_proposals = ProjectProposal.query.filter_by(group_id=student_group.id).order_by(ProjectProposal.created_at.desc()).all()
+
+    student_notifications = Notification.query.filter_by(user_id=current_user.id).order_by(Notification.created_at.desc()).limit(8).all()
+    unread_notifications_count = sum(1 for n in student_notifications if not n.is_read)
+
+    work_status_counts = {'Completed': 0, 'In Progress': 0, 'Submitted': 0, 'Pending': 0, 'Overdue': 0}
+    for w in assigned_works:
+        k = w.status if w.status in work_status_counts else 'Pending'
+        work_status_counts[k] += 1
+
+    sub_status_counts = {'Approved': 0, 'Reviewed': 0, 'Submitted': 0, 'Rejected': 0}
+    for s in submissions:
+        k = s.status if s.status in sub_status_counts else 'Submitted'
+        sub_status_counts[k] += 1
+
+    student_chart_data = {
+        'progress': int(project_progress or 0),
+        'tasks': {
+            'labels': list(work_status_counts.keys()),
+            'values': list(work_status_counts.values())
+        },
+        'submissions': {
+            'labels': list(sub_status_counts.keys()),
+            'values': list(sub_status_counts.values())
+        }
+    }
+
     return render_template(
         'dashboard_student.html',
         student_group=student_group,
@@ -2684,6 +3082,12 @@ def dashboard_student():
         positive_remarks_count=positive_remarks_count,
         suggestion_remarks_count=suggestion_remarks_count,
         submission_remarks_count=submission_remarks_count,
+        student_vivas=student_vivas,
+        latest_project_status=latest_project_status,
+        group_proposals=group_proposals,
+        student_notifications=student_notifications,
+        unread_notifications_count=unread_notifications_count,
+        student_chart_data=student_chart_data,
         current_user=current_user,
         is_group_leader=is_group_leader,
         resources=Resource.query.order_by(Resource.created_at.desc()).all()
@@ -2980,15 +3384,17 @@ def review_submission(submission_id):
             return redirect(url_for('dashboard'))
     
     new_status = request.form.get('status', 'Reviewed')
+    has_feedback_field = 'feedback' in request.form
     feedback = request.form.get('feedback', '').strip()
     
     if new_status not in ('Reviewed', 'Approved', 'Rejected'):
         flash("Invalid status.", 'danger')
-        return redirect(url_for('dashboard'))
+        return redirect(url_for('dashboard') + '#submissions')
     
     try:
         submission.status = new_status
-        submission.feedback = feedback
+        if has_feedback_field:
+            submission.feedback = feedback
         db.session.commit()
 
         try:
@@ -3015,39 +3421,29 @@ def review_submission(submission_id):
         db.session.rollback()
         flash(f"Error updating submission: {str(e)}", 'danger')
     
-    return redirect(url_for('dashboard'))
+    return redirect(url_for('dashboard') + '#submissions')
 
 # ========== PROJECT PROPOSAL ROUTES ==========
 
 @app.route('/project-proposal')
 @role_required('student')
 def project_proposal():
-    """Group leader can view and manage project proposals."""
-    # Check if student is a group leader
+    """Students in a group can view their group's project proposals (leaders can submit)."""
     group_membership = GroupMember.query.filter_by(user_id=current_user.id).first()
-    if not group_membership or not group_membership.is_leader:
-        flash("Access denied. Only group leaders can access this section.", 'danger')
-        return redirect(url_for('dashboard_student'))
+    if not group_membership:
+        return jsonify({'success': False, 'proposals': [], 'message': 'Not assigned to a group.'}), 403
     
     student_group = StudentGroup.query.get(group_membership.group_id)
     if not student_group:
-        flash("Group not found.", 'danger')
-        return redirect(url_for('dashboard_student'))
+        return jsonify({'success': False, 'proposals': [], 'message': 'Group not found.'}), 404
     
-    # Get coordinator for this group's department
-    coordinator = User.query.filter_by(
-        role='cordinator',
-        department=current_user.department
-    ).first()
-    
-    # Get all proposals for this group
     proposals = ProjectProposal.query.filter_by(
-        student_id=current_user.id,
         group_id=student_group.id
     ).order_by(ProjectProposal.created_at.desc()).all()
     
     return jsonify({
         'success': True,
+        'is_leader': bool(group_membership.is_leader),
         'proposals': [
             {
                 'id': p.id,
@@ -3055,7 +3451,7 @@ def project_proposal():
                 'description': p.description,
                 'major': p.major,
                 'status': p.status,
-                'created_at': p.created_at.strftime('%b %d, %Y at %H:%M'),
+                'created_at': p.created_at.strftime('%b %d, %Y at %H:%M') if p.created_at else '',
                 'updated_at': p.updated_at.strftime('%b %d, %Y at %H:%M') if p.updated_at else None,
                 'feedback': p.feedback,
                 'file_attachment': p.file_attachment,
@@ -3069,48 +3465,46 @@ def project_proposal():
 @role_required('student')
 def submit_project_proposal():
     """Submit a new project proposal."""
-    # Check if student is a group leader
     group_membership = GroupMember.query.filter_by(user_id=current_user.id).first()
     if not group_membership or not group_membership.is_leader:
         flash("Access denied. Only group leaders can submit proposals.", 'danger')
-        return redirect(url_for('dashboard_student'))
+        return redirect(url_for('dashboard_student') + '#project-proposal')
     
     student_group = StudentGroup.query.get(group_membership.group_id)
     if not student_group:
         flash("Group not found.", 'danger')
-        return redirect(url_for('dashboard_student'))
+        return redirect(url_for('dashboard_student') + '#project-proposal')
     
     title = request.form.get('title', '').strip()
     description = request.form.get('description', '').strip()
     major = request.form.get('major', '').strip()
     file = request.files.get('file')
     
-    # Validate required fields
     if not title or not description or not major:
         flash("Title, description, and category are required.", 'danger')
-        return redirect(url_for('dashboard_student'))
+        return redirect(url_for('dashboard_student') + '#project-proposal')
     
-    # Get coordinator for this group's department
-    coordinator = User.query.filter_by(
-        role='cordinator',
-        department=current_user.department
-    ).first()
+    # Case-insensitive department match for coordinator (cordinator or teacher)
+    coordinator = None
+    if current_user.department:
+        dept_l = current_user.department.strip().lower()
+        for c in User.query.filter(User.role.in_(['cordinator', 'teacher'])).all():
+            if c.department and c.department.strip().lower() == dept_l:
+                coordinator = c
+                break
+    if not coordinator:
+        coordinator = User.query.filter(User.role.in_(['cordinator', 'teacher'])).first()
     
     file_attachment = None
-    
-    # Handle file upload
     if file and file.filename:
         if not allowed_file(file.filename):
             flash(f'Invalid file type. Allowed: {", ".join(ALLOWED_EXTENSIONS)}', 'danger')
-            return redirect(url_for('dashboard_student'))
+            return redirect(url_for('dashboard_student') + '#project-proposal')
         
-        # Create proposals subdirectory
         proposals_dir = os.path.join(app.config['UPLOAD_FOLDER'], 'proposals')
         os.makedirs(proposals_dir, exist_ok=True)
         
-        # Generate unique filename
         original_filename = file.filename
-        ext = original_filename.rsplit('.', 1)[1].lower()
         timestamp = datetime.datetime.now().strftime('%Y%m%d_%H%M%S')
         stored_filename = f"proposal_{group_membership.group_id}_{timestamp}_{secure_filename(original_filename)}"
         
@@ -3118,7 +3512,6 @@ def submit_project_proposal():
         file.save(filepath)
         file_attachment = f"proposals/{stored_filename}"
     
-    # Create new proposal
     try:
         proposal = ProjectProposal(
             title=title,
@@ -3126,29 +3519,39 @@ def submit_project_proposal():
             major=major,
             student_id=current_user.id,
             group_id=student_group.id,
+            supervisor_id=student_group.supervisor_id,
             coordinator_id=coordinator.id if coordinator else None,
             status='Pending',
             file_attachment=file_attachment
         )
         db.session.add(proposal)
         db.session.commit()
-        
         flash("Project proposal submitted successfully! Awaiting coordinator approval.", 'success')
     except Exception as e:
         db.session.rollback()
         flash(f"Error submitting proposal: {str(e)}", 'danger')
     
-    return redirect(url_for('dashboard_student'))
+    return redirect(url_for('dashboard_student') + '#project-proposal')
 
 @app.route('/proposal/<int:proposal_id>/download')
 @login_required
 def download_proposal_file(proposal_id):
-    """Download attached proposal file."""
+    """Download attached proposal file (group member, assigned supervisor, coordinator, or admin)."""
     proposal = ProjectProposal.query.get_or_404(proposal_id)
     
-    # Check access: student who submitted, coordinator, or admin
-    if current_user.id != proposal.student_id and \
-       current_user.role not in ('cordinator', 'teacher', 'admin'):
+    is_allowed = (
+        current_user.id == proposal.student_id
+        or current_user.role in ('cordinator', 'teacher', 'admin')
+    )
+    if not is_allowed and proposal.group_id:
+        grp = StudentGroup.query.get(proposal.group_id)
+        if grp and current_user.role == 'supervisor' and grp.supervisor_id == current_user.id:
+            is_allowed = True
+        elif current_user.role == 'student':
+            if GroupMember.query.filter_by(group_id=proposal.group_id, user_id=current_user.id).first():
+                is_allowed = True
+
+    if not is_allowed:
         flash("Access denied.", 'danger')
         return redirect(url_for('dashboard'))
     
@@ -3168,88 +3571,105 @@ def download_proposal_file(proposal_id):
     )
 
 @app.route('/proposal/<int:proposal_id>/approve', methods=['POST'])
+@login_required
 def approve_proposal(proposal_id):
-    """Coordinator approves a project proposal."""
-    # Require login and role check
+    """Coordinator approves a project proposal and syncs project title/details onto the group."""
     if current_user.role not in ('cordinator', 'teacher', 'admin'):
         flash("Access denied.", 'danger')
         return redirect(url_for('dashboard'))
     proposal = ProjectProposal.query.get_or_404(proposal_id)
     
-    # Check if current user is the assigned coordinator or admin
-    if current_user.role not in ('admin',) and proposal.coordinator_id != current_user.id:
-        flash("Access denied. This proposal is not for your department.", 'danger')
-        return redirect(url_for('dashboard_cordinator'))
+    if current_user.role != 'admin':
+        owns_proposal = (proposal.coordinator_id == current_user.id) or (
+            proposal.coordinator_id is None and proposal.group and _coordinator_owns_group(proposal.group, current_user)
+        )
+        if not owns_proposal:
+            flash("Access denied. This proposal is not for your department.", 'danger')
+            return redirect(url_for('dashboard_cordinator') + '#project-proposals')
     
     feedback = request.form.get('feedback', '').strip()
     
     try:
         proposal.status = 'Approved'
+        proposal.coordinator_id = proposal.coordinator_id or current_user.id
         proposal.feedback = feedback if feedback else "Your proposal has been approved!"
         proposal.updated_at = datetime.datetime.utcnow()
-        db.session.commit()
-        
-        # Create a notification for the student
+
+        # Sync approved proposal title & description onto StudentGroup & ProjectDetails
+        if proposal.group_id:
+            grp = StudentGroup.query.get(proposal.group_id)
+            if grp:
+                grp.project_title = proposal.title
+                grp.project_description = proposal.description
+                details = ProjectDetails.query.filter_by(group_id=grp.id).first()
+                if not details:
+                    db.session.add(ProjectDetails(
+                        group_id=grp.id,
+                        description=proposal.description,
+                        major=proposal.major,
+                        progress=10
+                    ))
+                else:
+                    details.description = proposal.description
+                    details.major = proposal.major
+
         notification_msg = f"Your project proposal '{proposal.title}' has been approved!"
-        notification = Notification(
+        db.session.add(Notification(
             user_id=proposal.student_id,
             message=notification_msg,
             notification_type='proposal_approved',
             is_read=False
-        )
-        db.session.add(notification)
+        ))
         db.session.commit()
-        
-        flash(f"Proposal '{proposal.title}' approved successfully!", 'success')
+        flash(f"Proposal '{proposal.title}' approved and synced to the group!", 'success')
     except Exception as e:
         db.session.rollback()
         flash(f"Error approving proposal: {str(e)}", 'danger')
     
-    return redirect(url_for('dashboard_cordinator'))
+    return redirect(url_for('dashboard_cordinator') + '#project-proposals')
 
 @app.route('/proposal/<int:proposal_id>/reject', methods=['POST'])
+@login_required
 def reject_proposal(proposal_id):
     """Coordinator rejects a project proposal."""
-    # Require login and role check
     if current_user.role not in ('cordinator', 'teacher', 'admin'):
         flash("Access denied.", 'danger')
         return redirect(url_for('dashboard'))
     proposal = ProjectProposal.query.get_or_404(proposal_id)
     
-    # Check if current user is the assigned coordinator or admin
-    if current_user.role not in ('admin',) and proposal.coordinator_id != current_user.id:
-        flash("Access denied. This proposal is not for your department.", 'danger')
-        return redirect(url_for('dashboard_cordinator'))
+    if current_user.role != 'admin':
+        owns_proposal = (proposal.coordinator_id == current_user.id) or (
+            proposal.coordinator_id is None and proposal.group and _coordinator_owns_group(proposal.group, current_user)
+        )
+        if not owns_proposal:
+            flash("Access denied. This proposal is not for your department.", 'danger')
+            return redirect(url_for('dashboard_cordinator') + '#project-proposals')
     
     feedback = request.form.get('feedback', '').strip()
-    
     if not feedback:
         flash("Please provide a reason for rejection.", 'danger')
-        return redirect(url_for('dashboard_cordinator'))
+        return redirect(url_for('dashboard_cordinator') + '#project-proposals')
     
     try:
         proposal.status = 'Rejected'
+        proposal.coordinator_id = proposal.coordinator_id or current_user.id
         proposal.feedback = feedback
         proposal.updated_at = datetime.datetime.utcnow()
-        db.session.commit()
-        
-        # Create a notification for the student
-        notification_msg = f"Your project proposal '{proposal.title}' has been rejected. Reason: {feedback[:100]}"
-        notification = Notification(
+
+        notification_msg = f"Your project proposal '{proposal.title}' was rejected. Reason: {feedback[:100]}"
+        db.session.add(Notification(
             user_id=proposal.student_id,
             message=notification_msg,
             notification_type='proposal_rejected',
             is_read=False
-        )
-        db.session.add(notification)
+        ))
         db.session.commit()
-        
         flash(f"Proposal '{proposal.title}' rejected.", 'success')
     except Exception as e:
         db.session.rollback()
         flash(f"Error rejecting proposal: {str(e)}", 'danger')
     
-    return redirect(url_for('dashboard_cordinator'))
+    return redirect(url_for('dashboard_cordinator') + '#project-proposals')
 
 # ========== ASSIGN WORK ROUTES ==========
 
@@ -3609,7 +4029,7 @@ def supervisor_update_progress():
         db.session.rollback()
         flash(f"Error: {str(e)}", 'danger')
     
-    return redirect(url_for('dashboard'))
+    return redirect(url_for('dashboard_supervisor') + '#all-groups')
 
 @app.route('/supervisor/evaluate_group', methods=['POST'])
 @login_required
@@ -3622,16 +4042,40 @@ def supervisor_evaluate_group():
     status = request.form.get('status', 'Pending')
     feedback = request.form.get('feedback', '').strip()
     student_feedback = request.form.get('student_feedback', '').strip()
+
+    # Capture optional rubric marks and include formatted summary in feedback so nothing is discarded
+    rubric_fields = [
+        ('Problem Definition', 'marks_problem_definition', 10),
+        ('Methodology', 'marks_methodology', 20),
+        ('System Design', 'marks_system_design', 20),
+        ('Implementation', 'marks_implementation', 25),
+        ('Testing', 'marks_testing', 15),
+        ('Documentation', 'marks_documentation', 10),
+    ]
+    rubric_parts = []
+    rubric_total = 0.0
+    for label, field, max_val in rubric_fields:
+        raw = request.form.get(field, '').strip()
+        if raw != '':
+            try:
+                val = max(0.0, min(float(max_val), float(raw)))
+                rubric_total += val
+                rubric_parts.append(f"{label}: {val:g}/{max_val}")
+            except ValueError:
+                pass
+    if rubric_parts:
+        rubric_summary = f"[Rubric Total: {rubric_total:g}/100 — " + ", ".join(rubric_parts) + "]"
+        feedback = f"{rubric_summary}\n{feedback}".strip() if feedback else rubric_summary
     
     try:
         group = StudentGroup.query.get(group_id)
         if not group or group.supervisor_id != current_user.id:
             flash("Invalid group or access denied.", 'danger')
-            return redirect(url_for('dashboard'))
+            return redirect(url_for('dashboard_supervisor') + '#evaluations')
         
-        if status not in ('Pending', 'Accepted', 'Conditionally Accepted', 'Deferred'):
+        if status not in ('Pending', 'Accepted', 'Conditionally Accepted', 'Deferred', 'Completed'):
             flash("Invalid evaluation status.", 'danger')
-            return redirect(url_for('dashboard'))
+            return redirect(url_for('dashboard_supervisor') + '#evaluations')
         
         project_status = ProjectStatus.query.filter_by(group_id=group.id, teacher_id=current_user.id).first()
         if not project_status:
@@ -3649,13 +4093,12 @@ def supervisor_evaluate_group():
             project_status.student_feedback = student_feedback
         
         db.session.commit()
-        logger.info(f"Group {group.group_id} evaluated as '{status}' by {current_user.email}")
         flash(f"Group {group.group_id} evaluated as '{status}'.", 'success')
     except Exception as e:
         db.session.rollback()
         flash(f"Error: {str(e)}", 'danger')
     
-    return redirect(url_for('dashboard'))
+    return redirect(url_for('dashboard_supervisor') + '#evaluations')
 
 @app.route('/seed_data')
 def seed_data():
@@ -4776,8 +5219,8 @@ def allowed_resource_file(filename):
 @app.route('/resources/upload', methods=['POST'])
 @login_required
 def upload_resource():
-    """Upload a new resource (admin or supervisor only)."""
-    if current_user.role not in ('admin', 'supervisor'):
+    """Upload a new resource (admin, coordinator, or supervisor)."""
+    if current_user.role not in ('admin', 'cordinator', 'teacher', 'supervisor'):
         flash('Access denied.', 'danger')
         return redirect(url_for('dashboard'))
 
@@ -4827,7 +5270,7 @@ def upload_resource():
     db.session.commit()
 
     flash(f'Resource "{title}" uploaded successfully!', 'success')
-    return redirect(url_for('dashboard'))
+    return redirect(url_for('dashboard') + '#resources')
 
 
 @app.route('/resources/download/<int:resource_id>')
@@ -4862,7 +5305,7 @@ def delete_resource(resource_id):
     db.session.commit()
 
     flash(f'Resource "{resource.title}" deleted.', 'success')
-    return redirect(url_for('dashboard'))
+    return redirect(url_for('dashboard') + '#resources')
 
 
 # Admin Teacher Username Management
@@ -5531,11 +5974,11 @@ def check_availability():
 @app.route("/teacher/schedule", methods=["GET"])
 @login_required
 def teacher_schedule():
-    if current_user.role != 'teacher':
+    if current_user.role not in ('teacher', 'cordinator'):
         flash('You do not have permission to access this page', 'danger')
         return redirect(url_for('dashboard'))
     
-    # Get teacher's schedule
+    # Get coordinator/teacher schedule
     schedules = TeacherSchedule.query.filter_by(teacher_id=current_user.id).all()
     time_slots = {ts.id: ts for ts in TimeSlot.query.all()}
     
@@ -5544,12 +5987,16 @@ def teacher_schedule():
     schedules_by_day = {day: [] for day in days}
     
     for schedule in schedules:
-        time_slot = time_slots[schedule.time_slot_id]
-        schedules_by_day[time_slot.day].append({
-            'id': schedule.id,
-            'time': f"{time_slot.start_time} - {time_slot.end_time}",
-            'subject': schedule.subject
-        })
+        time_slot = time_slots.get(schedule.time_slot_id)
+        if time_slot and time_slot.day in schedules_by_day:
+            schedules_by_day[time_slot.day].append({
+                'id': schedule.id,
+                'time': f"{time_slot.start_time} - {time_slot.end_time}",
+                'subject': schedule.subject or schedule.class_name or 'Scheduled Class',
+                'class_name': schedule.class_name or ''
+            })
+    for day in days:
+        schedules_by_day[day].sort(key=lambda s: s['time'])
     
     return render_template(
         'schedule_teacher.html',
@@ -5627,11 +6074,12 @@ def student_schedule():
     for day in days:
         schedules_by_day[day].sort(key=lambda x: x['time'])
     
-    # Week and date metadata
-    today = dt.datetime.now().strftime('%A')
-    tomorrow = (dt.datetime.now() + timedelta(days=1)).strftime('%A')
-    today_date = dt.date.today()
-    week_start = today_date - timedelta(days=(today_date.weekday() + 1) % 7)
+    # Week and date metadata (supports week_offset navigation)
+    week_offset = request.args.get('week', 0, type=int)
+    today = datetime.datetime.now().strftime('%A')
+    tomorrow = (datetime.datetime.now() + timedelta(days=1)).strftime('%A')
+    today_date = datetime.date.today()
+    week_start = today_date - timedelta(days=(today_date.weekday() + 1) % 7) + timedelta(weeks=week_offset)
     week_labels = []
     for idx, day in enumerate(days):
         date_obj = week_start + timedelta(days=idx)
@@ -5639,6 +6087,12 @@ def student_schedule():
             'day': day,
             'date': date_obj.strftime('%d %b')
         })
+
+    # Student's scheduled vivas
+    student_vivas = []
+    membership = GroupMember.query.filter_by(user_id=current_user.id).first()
+    if membership:
+        student_vivas = Viva.query.filter_by(group_id=membership.group_id).order_by(Viva.scheduled_date.asc(), Viva.scheduled_time.asc()).all()
     
     today_schedules = schedules_by_day.get(today, [])
     tomorrow_schedules = schedules_by_day.get(tomorrow, [])
@@ -5664,6 +6118,7 @@ def student_schedule():
         schedules_by_day=schedules_by_day,
         days=days,
         week_labels=week_labels,
+        week_offset=week_offset,
         today=today,
         tomorrow=tomorrow,
         today_schedules=today_schedules,
@@ -5672,7 +6127,8 @@ def student_schedule():
         week_class_count=week_class_count,
         total_hours=total_hours,
         free_periods=free_periods,
-        today_message=today_message
+        today_message=today_message,
+        student_vivas=student_vivas
     )
 
 # Define a helper function to safely recreate database tables
@@ -5743,11 +6199,10 @@ def fix_viva_table():
 @app.route('/teacher/assigned_groups')
 @login_required
 def teacher_assigned_groups():
-    """View all project groups assigned to the teacher for evaluation"""
-    # Ensure the user is a teacher
-    if current_user.role != 'teacher':
-        flash('Access denied. This page is only for teachers.', 'danger')
-        return redirect(url_for('index'))
+    """View all project groups assigned to the coordinator/teacher for evaluation"""
+    if current_user.role not in ('teacher', 'cordinator'):
+        flash('Access denied. This page is only for coordinators.', 'danger')
+        return redirect(url_for('dashboard'))
     
     # Get all status entries for this teacher
     status_entries = ProjectStatus.query.filter_by(teacher_id=current_user.id).all()
@@ -5791,10 +6246,9 @@ def teacher_assigned_groups():
 @login_required
 def teacher_viva_history():
     """View history of viva evaluations and feedback"""
-    # Ensure the user is a teacher
-    if current_user.role != 'teacher':
-        flash('Access denied. This page is only for teachers.', 'danger')
-        return redirect(url_for('index'))
+    if current_user.role not in ('teacher', 'cordinator'):
+        flash('Access denied. This page is only for coordinators.', 'danger')
+        return redirect(url_for('dashboard'))
     
     # Get status entries with filtering options
     query = ProjectStatus.query.filter_by(teacher_id=current_user.id)
@@ -5837,62 +6291,34 @@ def teacher_viva_history():
 @app.route('/supervisor/add_project', methods=['POST'])
 @login_required
 def supervisor_add_project():
-    # Only admins can create groups/projects
-    if current_user.role != "admin":
-        flash("Access denied. Only admins can create projects.", 'danger')
-        return redirect(url_for('index'))
-    
-    group_id = request.form.get('group_id')
-    project_title = request.form.get('project_title')
-    project_description = request.form.get('project_description')
-    
-    # Check if group_id already exists
-    if StudentGroup.query.filter_by(group_id=group_id).first():
-        flash(f'Group ID {group_id} already exists', 'danger')
-        return redirect(url_for('dashboard'))
-    
-    # Create new project group with current supervisor
-    group = StudentGroup(
-        group_id=group_id,
-        project_title=project_title,
-        project_description=project_description,
-        supervisor_id=current_user.id
-    )
-    
-    db.session.add(group)
-    db.session.commit()
-    
-    flash(f'Project "{project_title}" added successfully', 'success')
-    return redirect(url_for('dashboard'))
+    flash("Project groups are created by Department Coordinators via Group Formation.", 'info')
+    return redirect(url_for('add_project_and_group') if current_user.role in ('cordinator', 'teacher') else url_for('dashboard'))
 
 @app.route('/add_project_and_group', methods=['GET', 'POST'])
 @login_required
 def add_project_and_group():
-    """Form for adding just a group and assigning students"""
-    allowed_roles = {"admin", "supervisor", "cordinator", "teacher"}
+    """Coordinator-owned workflow for forming a student group (max 2 students) and assigning a supervisor."""
+    allowed_roles = {"cordinator", "teacher"}
     if current_user.role not in allowed_roles:
-        flash("Access denied. Only admins, supervisors, and coordinators can create projects and groups.", 'danger')
-        return redirect(url_for('index'))
+        flash("Access denied. Only Department Coordinators can create FYP groups.", 'danger')
+        return redirect(url_for('dashboard'))
     
-    # Get all students who are already assigned to groups
     assigned_students = db.session.query(GroupMember.user_id).all()
     assigned_ids = [student[0] for student in assigned_students]
     
-    # Get only available students (not already in any group)
     available_students = User.query.filter(User.role == 'student')
     if assigned_ids:
         available_students = available_students.filter(~User.id.in_(assigned_ids))
 
-    if current_user.role == 'cordinator' and current_user.department:
+    if current_user.department:
         dept_lower = current_user.department.strip().lower()
         available_students = available_students.filter(
             db.func.lower(db.func.trim(User.department)) == dept_lower
         )
     
-    students = available_students.all()
+    students = available_students.order_by(User.first_name.asc(), User.last_name.asc()).all()
     
-    # Get eligible supervisors for dropdown
-    supervisors_query = User.query.filter(User.role.in_(['supervisor', 'teacher']))
+    supervisors_query = User.query.filter(User.role == 'supervisor')
     if current_user.department:
         dept_lower = current_user.department.strip().lower()
         supervisors_query = supervisors_query.filter(
@@ -5904,16 +6330,18 @@ def add_project_and_group():
         group_id = request.form.get('group_id', '').strip()
         selected_students = request.form.getlist('selected_students')
         supervisor_id = request.form.get('supervisor_id', '').strip()
-        
         group_leader = request.form.get('group_leader', '').strip()
 
-        # Validate inputs
         if not group_id:
             flash('Group ID is required', 'danger')
             return render_template('add_project_and_group.html', students=students, supervisors=supervisors)
 
         if not selected_students:
             flash('At least one student must be selected for the group', 'danger')
+            return render_template('add_project_and_group.html', students=students, supervisors=supervisors)
+
+        if len(selected_students) > 2:
+            flash('A maximum of 2 students can be assigned to one FYP group', 'danger')
             return render_template('add_project_and_group.html', students=students, supervisors=supervisors)
 
         if not group_leader:
@@ -5928,17 +6356,15 @@ def add_project_and_group():
             flash('The selected leader must be one of the chosen group members', 'danger')
             return render_template('add_project_and_group.html', students=students, supervisors=supervisors)
 
-        # Check if group_id already exists
         if StudentGroup.query.filter_by(group_id=group_id).first():
             flash(f'Group ID {group_id} already exists', 'danger')
             return render_template('add_project_and_group.html', students=students, supervisors=supervisors)
 
         selected_supervisor = User.query.get(int(supervisor_id))
-        if not selected_supervisor or selected_supervisor.role not in ('supervisor', 'teacher'):
+        if not selected_supervisor or selected_supervisor.role != 'supervisor':
             flash('Please select a valid supervisor', 'danger')
             return render_template('add_project_and_group.html', students=students, supervisors=supervisors)
 
-        # Create new group with a placeholder title so the group is created without full project details
         group = StudentGroup(
             group_id=group_id,
             project_title='Pending Project Details',
@@ -5949,21 +6375,19 @@ def add_project_and_group():
         db.session.add(group)
         db.session.commit()
         
-        # Add selected students to the group and mark the leader
         leader_id = int(group_leader)
         leader_user = User.query.get(leader_id)
         for student_id in selected_students:
-            group_member = GroupMember(
+            db.session.add(GroupMember(
                 user_id=int(student_id),
                 group_id=group.id,
                 is_leader=(int(student_id) == leader_id)
-            )
-            db.session.add(group_member)
+            ))
         
         db.session.commit()
         
         leader_name = f'{leader_user.first_name} {leader_user.last_name}' if leader_user else 'selected student'
-        flash(f'Group "{group_id}" created with {len(selected_students)} students and leader {leader_name}', 'success')
+        flash(f'Group "{group_id}" created with {len(selected_students)} student(s) and leader {leader_name}.', 'success')
         return redirect(url_for('complete_project_details', group_id=group.id))
     
     return render_template('add_project_and_group.html', students=students, supervisors=supervisors)
@@ -6071,16 +6495,20 @@ def create_full_project():
 @app.route('/complete_project_details/<int:group_id>', methods=['GET', 'POST'])
 @login_required
 def complete_project_details(group_id):
-    allowed_roles = {"admin", "supervisor", "cordinator", "teacher"}
+    allowed_roles = {"supervisor", "cordinator", "teacher"}
     if current_user.role not in allowed_roles:
-        flash("Access denied. Only admins, supervisors, coordinators, and teachers can complete project details.", 'danger')
-        return redirect(url_for('index'))
+        flash("Access denied. Only coordinators and assigned supervisors can complete project details.", 'danger')
+        return redirect(url_for('dashboard'))
 
     group = StudentGroup.query.get_or_404(group_id)
 
-    if current_user.role == 'cordinator' and group.supervisor_id != current_user.id:
-        flash("Access denied. You can only complete project details for groups you created.", 'danger')
-        return redirect(url_for('dashboard'))
+    if current_user.role in ('cordinator', 'teacher'):
+        if not _coordinator_owns_group(group, current_user):
+            flash("Access denied. You can only complete project details for groups in your department.", 'danger')
+            return redirect(url_for('dashboard_cordinator'))
+    elif current_user.role == 'supervisor' and group.supervisor_id != current_user.id:
+        flash("Access denied. You can only complete project details for your assigned groups.", 'danger')
+        return redirect(url_for('dashboard_supervisor'))
 
     if request.method == 'POST':
         project_title = request.form.get('project_title', '').strip()
@@ -6109,66 +6537,82 @@ def complete_project_details(group_id):
 
         db.session.commit()
         flash(f'Project details for group "{group.group_id}" saved successfully.', 'success')
-        return redirect(url_for('dashboard'))
+        return redirect(url_for('dashboard') + '#assigned-groups')
 
     return render_template('add_project_details.html', group=group)
 
 @app.route('/supervisor/edit_project/<int:project_id>', methods=['POST'])
 @login_required
 def supervisor_edit_project(project_id):
-    if current_user.role not in ('supervisor', 'admin', 'cordinator', 'teacher'):
-        flash("Access denied.")
-        return redirect(url_for('index'))
+    if current_user.role not in ('supervisor', 'cordinator', 'teacher'):
+        flash("Access denied.", 'danger')
+        return redirect(url_for('dashboard'))
     
     group = StudentGroup.query.get_or_404(project_id)
     
-    # Coordinators may delete any group in their dashboard.
-    # Supervisors/teachers keep the ownership check.
-    if current_user.role in ('supervisor', 'teacher') and group.supervisor_id != current_user.id:
+    if current_user.role in ('cordinator', 'teacher'):
+        if not _coordinator_owns_group(group, current_user):
+            flash("You can only edit projects in your department.", 'danger')
+            return redirect(url_for('dashboard_cordinator') + '#assigned-groups')
+    elif current_user.role == 'supervisor' and group.supervisor_id != current_user.id:
         flash("You don't have permission to edit this project.", 'danger')
-        return redirect(url_for('dashboard'))
+        return redirect(url_for('dashboard_supervisor'))
     
-    group.group_id = request.form.get('group_id')
-    group.project_title = request.form.get('project_title')
-    group.project_description = request.form.get('project_description')
+    if request.form.get('group_id'):
+        group.group_id = request.form.get('group_id').strip()
+    if request.form.get('project_title'):
+        group.project_title = request.form.get('project_title').strip()
+    if 'project_description' in request.form:
+        group.project_description = request.form.get('project_description', '').strip() or None
+    if current_user.role in ('cordinator', 'teacher') and request.form.get('supervisor_id'):
+        sup = User.query.get(request.form.get('supervisor_id', type=int))
+        if sup and sup.role == 'supervisor':
+            group.supervisor_id = sup.id
     
     db.session.commit()
-    flash(f'Project "{group.project_title}" updated successfully', 'success')
-    return redirect(url_for('dashboard'))
+    flash(f'Project "{group.project_title}" updated successfully.', 'success')
+    return redirect(url_for('dashboard') + '#assigned-groups')
 
 @app.route('/supervisor/delete_project/<int:project_id>', methods=['POST'])
 @login_required
 def supervisor_delete_project(project_id):
-    allowed_roles = {"supervisor", "cordinator", "teacher"}
+    allowed_roles = {"cordinator", "teacher", "admin"}
     if current_user.role not in allowed_roles:
-        flash("Access denied.")
-        return redirect(url_for('index'))
+        flash("Access denied. Only Department Coordinators or Admins can delete FYP groups.", 'danger')
+        return redirect(url_for('dashboard'))
     
     group = StudentGroup.query.get_or_404(project_id)
     
-    # Coordinators may delete any group; supervisors/teachers keep ownership checks.
-    if current_user.role in ("supervisor", "teacher") and group.supervisor_id != current_user.id:
-        flash("You don't have permission to delete this project.", 'danger')
-        return redirect(url_for('dashboard'))
+    if current_user.role in ("cordinator", "teacher") and not _coordinator_owns_group(group, current_user):
+        flash("You can only delete groups within your department.", 'danger')
+        return redirect(url_for('dashboard_cordinator') + '#assigned-groups')
     
     project_title = group.project_title
     
     try:
-        # Delete associated members and remarks
-        GroupMember.query.filter_by(group_id=group.id).delete()
+        # Full cascade delete across all dependent records
+        remark_ids = [r.id for r in Remark.query.filter_by(group_id=group.id).all()]
+        if remark_ids:
+            RemarkResponse.query.filter(RemarkResponse.remark_id.in_(remark_ids)).delete(synchronize_session=False)
         Remark.query.filter_by(group_id=group.id).delete()
+        Viva.query.filter_by(group_id=group.id).delete()
+        AssignedWork.query.filter_by(group_id=group.id).delete()
+        Submission.query.filter_by(group_id=group.id).delete()
+        ProjectMilestone.query.filter_by(group_id=group.id).delete()
+        ProjectProposal.query.filter_by(group_id=group.id).delete()
+        ProjectStatus.query.filter_by(group_id=group.id).delete()
+        TeacherSchedule.query.filter_by(group_id=group.id).delete()
+        RoomSchedule.query.filter_by(group_id=group.id).delete()
         ProjectDetails.query.filter_by(group_id=group.id).delete()
-        
-        # Delete the group project
+        GroupMember.query.filter_by(group_id=group.id).delete()
         db.session.delete(group)
         db.session.commit()
-        
         flash(f'Group project "{project_title}" has been deleted successfully.', 'success')
     except Exception as e:
         db.session.rollback()
         flash(f'Error deleting group project: {str(e)}', 'danger')
     
-    return redirect(url_for('dashboard_cordinator'))
+    return redirect(url_for('dashboard') + '#assigned-groups')
 
 @app.route('/supervisor/assign_member', methods=['POST'])
 @login_required
