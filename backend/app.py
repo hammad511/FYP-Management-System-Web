@@ -165,10 +165,10 @@ if Limiter:
 else:
     limiter = None
 
-def rate_limit(limit_string):
+def rate_limit(limit_string, **kwargs):
     """Apply rate limiting if flask-limiter is available, otherwise no-op."""
     if limiter:
-        return limiter.limit(limit_string)
+        return limiter.limit(limit_string, **kwargs)
     def noop(f):
         return f
     return noop
@@ -938,10 +938,27 @@ def verify_data_integrity():
     
     return issues
 
+@app.after_request
+def add_auth_no_cache_headers(response):
+    """Prevent browser back-button cache (bfcache) on login and protected views."""
+    protected_prefixes = ('/login', '/logout', '/dashboard', '/admin', '/profile', '/coordinator', '/supervisor', '/student')
+    if request.path.startswith(protected_prefixes):
+        response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+        response.headers['Pragma'] = 'no-cache'
+        response.headers['Expires'] = '0'
+    return response
+
 @app.errorhandler(CSRFError)
 def handle_csrf_error(e):
     flash('Your session expired. Please try again.', 'warning')
-    return redirect(request.referrer or url_for('dashboard'))
+    if request.path == '/login':
+        if current_user.is_authenticated:
+            logout_user()
+            session.pop('_user_id', None)
+            session.pop('_fresh', None)
+        return redirect(url_for('login'))
+    fallback = url_for('dashboard') if current_user.is_authenticated else url_for('login')
+    return redirect(request.referrer or fallback)
 
 @app.errorhandler(404)
 def page_not_found(e):
@@ -1127,29 +1144,41 @@ def load_user(user_id):
 def index():
     return render_template('index.html')
 
+def _get_configured_admin_email():
+    return (os.environ.get('ADMIN_EMAIL') or 'admin@example.com').strip().lower()
+
 @app.route('/login', methods=['GET', 'POST'])
-@rate_limit('10 per minute')
+@rate_limit('10 per minute', methods=['POST'])
 def login():
-    if current_user.is_authenticated:
-        return redirect(url_for('dashboard'))
-    
     if request.method == 'POST':
-        email = request.form.get('email')
-        password = request.form.get('password')
-        selected_role = request.form.get('role')
+        # Never bypass credential verification when an older session cookie exists.
+        # Submitting the login form always starts a fresh authentication check.
+        if current_user.is_authenticated:
+            logout_user()
+            session.pop('_user_id', None)
+            session.pop('_fresh', None)
+
+        email = (request.form.get('email') or '').strip().lower()
+        password = request.form.get('password') or ''
+        selected_role = (request.form.get('role') or '').strip().lower()
         remember = request.form.get('rememberMe') == 'on'
-        
+
         # Get client IP and user agent for logging
         client_ip = request.remote_addr
         user_agent = request.headers.get('User-Agent', 'Unknown')[:255]
-        
-        user = User.query.filter_by(email=email).first()
+
+        if not email or not password or not selected_role:
+            flash('Please enter your email, password, and role.', 'danger')
+            return render_template('login_simple.html')
+
+        user = User.query.filter(db.func.lower(User.email) == email).first()
+
         if user and user.check_password(password):
             # Check if the selected role matches the user's role in the database
             # Treat 'teacher' and 'cordinator' as interchangeable roles
             user_role_normalized = 'cordinator' if user.role == 'teacher' else user.role
             selected_role_normalized = 'cordinator' if selected_role == 'teacher' else selected_role
-            
+
             if user_role_normalized != selected_role_normalized:
                 # Log failed attempt due to role mismatch
                 login_attempt = LoginAttempt(
@@ -1161,10 +1190,25 @@ def login():
                 )
                 db.session.add(login_attempt)
                 db.session.commit()
-                
+
                 flash(f'Invalid role selected. You are registered as a {user.role}.', 'danger')
                 return render_template('login_simple.html')
-            
+
+            # Strict admin credential lock: only the configured admin account
+            # (default: admin@example.com) may sign in as administrator.
+            if user_role_normalized == 'admin' and email != _get_configured_admin_email():
+                login_attempt = LoginAttempt(
+                    email=email,
+                    success=False,
+                    ip_address=client_ip,
+                    user_agent=user_agent,
+                    user_id=user.id
+                )
+                db.session.add(login_attempt)
+                db.session.commit()
+                flash('Invalid email or password', 'danger')
+                return render_template('login_simple.html')
+
             # Log successful login
             login_attempt = LoginAttempt(
                 email=email,
@@ -1175,10 +1219,12 @@ def login():
             )
             db.session.add(login_attempt)
             db.session.commit()
-            
+
             login_user(user, remember=remember)
             next_page = request.args.get('next')
-            
+            if next_page and urlparse(next_page).netloc != '':
+                next_page = None
+
             # Redirect user to their role-based dashboard
             return redirect(next_page or url_for('dashboard'))
         else:
@@ -1192,16 +1238,20 @@ def login():
             )
             db.session.add(login_attempt)
             db.session.commit()
-            
+
             flash('Invalid email or password', 'danger')
-    
+            return render_template('login_simple.html')
+
+    if current_user.is_authenticated:
+        return redirect(url_for('dashboard'))
+
     return render_template('login_simple.html')
 
 @app.route('/login/modern')
 def login_modern():
     if current_user.is_authenticated:
         return redirect(url_for('dashboard'))
-    return render_template('login_modern.html')
+    return redirect(url_for('login'))
 
 @app.route('/signup', methods=['GET', 'POST'])
 @rate_limit('5 per minute')
@@ -1215,7 +1265,10 @@ def signup():
 @login_required
 def logout():
     logout_user()
-    return redirect(url_for('index'))
+    session.clear()
+    resp = redirect(url_for('index'))
+    resp.delete_cookie('remember_token')
+    return resp
 
 @app.route('/profile')
 @login_required
@@ -4114,9 +4167,12 @@ def login_google():
         flash('Google OAuth is not configured. Please set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in your .env file.', 'warning')
         return redirect(url_for('login'))
     
-    # Require role selection before Google login
-    selected_role = request.args.get('role', '').strip()
-    if not selected_role or selected_role not in ('student', 'cordinator', 'teacher', 'supervisor', 'admin'):
+    # Require role selection before Google login (Administrator OAuth is disabled)
+    selected_role = request.args.get('role', '').strip().lower()
+    if selected_role == 'admin':
+        flash('Administrator accounts must sign in with email and password.', 'danger')
+        return redirect(url_for('login'))
+    if not selected_role or selected_role not in ('student', 'cordinator', 'teacher', 'supervisor'):
         flash('Please select your role before signing in with Google.', 'warning')
         return redirect(url_for('login'))
     
@@ -4146,46 +4202,47 @@ def authorize():
             return redirect(url_for('login'))
         
         # Get the role that was selected before Google login
-        selected_role = session.pop('google_login_role', None)
-        if not selected_role:
-            flash('Role selection is required. Please select your role and try again.', 'warning')
+        selected_role = (session.pop('google_login_role', None) or '').strip().lower()
+        if not selected_role or selected_role == 'admin':
+            flash('Administrator accounts must sign in with email and password.', 'danger')
             return redirect(url_for('login'))
-        
+
+        google_email = (user_info.get('email') or '').strip().lower()
+
         # Check if user exists with the given Google ID
         user = User.query.filter_by(google_id=user_info['sub']).first()
-        
+
         if not user:
-            # Check if a user exists with the same email
-            user = User.query.filter_by(email=user_info['email']).first()
-            
+            # Check if a pre-registered user exists with the same email
+            user = User.query.filter(db.func.lower(User.email) == google_email).first()
+
             if user:
+                if user.role == 'admin':
+                    flash('Administrator accounts must sign in with email and password.', 'danger')
+                    return redirect(url_for('login'))
                 # Verify the selected role matches the existing user's role
                 user_role_normalized = 'cordinator' if user.role == 'teacher' else user.role
                 selected_role_normalized = 'cordinator' if selected_role == 'teacher' else selected_role
-                
+
                 if user_role_normalized != selected_role_normalized:
                     flash(f'Invalid role selected. You are registered as a {user.role}.', 'danger')
                     return redirect(url_for('login'))
-                
+
                 # Associate Google ID with the existing account
                 user.google_id = user_info['sub']
                 db.session.commit()
             else:
-                # Create a new user with the selected role
-                user = User(
-                    email=user_info['email'],
-                    first_name=user_info.get('given_name', ''),
-                    last_name=user_info.get('family_name', ''),
-                    role=selected_role,
-                    google_id=user_info['sub']
-                )
-                db.session.add(user)
-                db.session.commit()
+                # Never auto-create unauthorized accounts via OAuth
+                flash('No registered account found for this Google email. Please contact your administrator.', 'danger')
+                return redirect(url_for('login'))
         else:
+            if user.role == 'admin':
+                flash('Administrator accounts must sign in with email and password.', 'danger')
+                return redirect(url_for('login'))
             # Existing Google-linked user — verify role matches
             user_role_normalized = 'cordinator' if user.role == 'teacher' else user.role
             selected_role_normalized = 'cordinator' if selected_role == 'teacher' else selected_role
-            
+
             if user_role_normalized != selected_role_normalized:
                 flash(f'Invalid role selected. You are registered as a {user.role}.', 'danger')
                 return redirect(url_for('login'))
@@ -7567,19 +7624,17 @@ with app.app_context():
         ensure_project_proposal_columns()
         ensure_assigned_work_columns()
         print("[STARTUP] Database tables created/verified.", flush=True)
-        # Seed or update admin user
-        _admin_email = os.environ.get('ADMIN_EMAIL', 'admin@example.com')
-        _admin_pw = os.environ.get('ADMIN_PASSWORD')
-        admin = User.query.filter_by(email=_admin_email).first()
+        # Seed or sync canonical admin user (default: admin@example.com / admin123)
+        _admin_email = _get_configured_admin_email()
+        _admin_pw = os.environ.get('ADMIN_PASSWORD') or 'admin123'
+        admin = User.query.filter(db.func.lower(User.email) == _admin_email).first()
         if not admin:
-            if not _admin_pw:
-                _admin_pw = secrets.token_urlsafe(16)
             admin = User(email=_admin_email, first_name='Admin', last_name='User', role='admin')
             admin.set_password(_admin_pw)
             db.session.add(admin)
             db.session.commit()
             print(f"[STARTUP] Admin user created: {_admin_email}", flush=True)
-        elif _admin_pw:
+        elif os.environ.get('ADMIN_PASSWORD'):
             # Update admin password to match env variable
             admin.set_password(_admin_pw)
             admin.role = 'admin'

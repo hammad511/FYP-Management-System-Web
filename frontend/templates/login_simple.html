@@ -83,7 +83,7 @@
                         <select id="role" name="role" required>
                             <option value="" disabled selected>Select your role</option>
                             <option value="student">Student</option>
-                            <option value="cordinator">cordinator / Teacher</option>
+                            <option value="cordinator">Coordinator / Teacher</option>
                             <option value="supervisor">Supervisor</option>
                             <option value="admin" id="admin-role-option">Administrator</option>
                         </select>
@@ -116,6 +116,10 @@
 
     <!-- Shared Auth JS -->
     <script src="{{ url_for('static', filename='js/auth-modern.js') }}"></script>
-    
+    <script>
+        window.addEventListener('pageshow', function (e) {
+            if (e.persisted) { window.location.reload(); }
+        });
+    </script>
     </body>
 </html>
