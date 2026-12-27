@@ -306,10 +306,10 @@
                                         </div>
                                     </div>
                                     <div class="chart-legend-list">
-                                        <div class="chart-legend-item"><span class="left"><span class="stat-dot" style="background:#64748b;"></span>Pending</span><span class="fw-semibold">{{ coordinator_chart_data.group_statuses.values[0] }}</span></div>
-                                        <div class="chart-legend-item"><span class="left"><span class="stat-dot" style="background:#7c3aed;"></span>Accepted</span><span class="fw-semibold">{{ coordinator_chart_data.group_statuses.values[1] }}</span></div>
-                                        <div class="chart-legend-item"><span class="left"><span class="stat-dot" style="background:#f59e0b;"></span>Conditional</span><span class="fw-semibold">{{ coordinator_chart_data.group_statuses.values[2] }}</span></div>
-                                        <div class="chart-legend-item"><span class="left"><span class="stat-dot" style="background:#10b981;"></span>Completed</span><span class="fw-semibold">{{ coordinator_chart_data.group_statuses.values[4] }}</span></div>
+                                        <div class="chart-legend-item"><span class="left"><span class="stat-dot" style="background:#64748b;"></span>Pending</span><span class="fw-semibold">{{ coordinator_chart_data['group_statuses']['values'][0] }}</span></div>
+                                        <div class="chart-legend-item"><span class="left"><span class="stat-dot" style="background:#7c3aed;"></span>Accepted</span><span class="fw-semibold">{{ coordinator_chart_data['group_statuses']['values'][1] }}</span></div>
+                                        <div class="chart-legend-item"><span class="left"><span class="stat-dot" style="background:#f59e0b;"></span>Conditional</span><span class="fw-semibold">{{ coordinator_chart_data['group_statuses']['values'][2] }}</span></div>
+                                        <div class="chart-legend-item"><span class="left"><span class="stat-dot" style="background:#10b981;"></span>Completed</span><span class="fw-semibold">{{ coordinator_chart_data['group_statuses']['values'][4] }}</span></div>
                                     </div>
                                 </div>
                             </div>
@@ -505,7 +505,7 @@
                                         {% for group in department_groups %}
                                         {% set ps = all_project_statuses.get(group.id) %}
                                         {% set pd = all_project_details.get(group.id) %}
-                                        {% set prog = pd.progress if pd and pd.progress is not None else 0 %}
+                                        {% set prog = pd.progress if pd and pd.progress is not none else 0 %}
                                         {% set gstatus = ps.status if ps else 'Pending' %}
                                         <tr class="coord-group-row" data-status="{{ gstatus }}" data-search="{{ (group.group_id ~ ' ' ~ (group.project_title or '') ~ ' ' ~ (group.supervisor.first_name if group.supervisor else '') ~ ' ' ~ (group.supervisor.last_name if group.supervisor else ''))|lower }}">
                                             <td><span class="badge bg-light text-dark border">{{ group.group_id }}</span></td>
@@ -922,7 +922,7 @@
                                         {% for group in department_groups %}
                                         {% set ps = all_project_statuses.get(group.id) %}
                                         {% set pd = all_project_details.get(group.id) %}
-                                        {% set prog = pd.progress if pd and pd.progress is not None else 0 %}
+                                        {% set prog = pd.progress if pd and pd.progress is not none else 0 %}
                                         {% set g_vivas = all_vivas|selectattr('group_id', 'equalto', group.id)|list %}
                                         <tr>
                                             <td><span class="badge bg-light text-dark border">{{ group.group_id }}</span></td>

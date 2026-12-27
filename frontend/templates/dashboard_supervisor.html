@@ -284,10 +284,10 @@
                                         </div>
                                     </div>
                                     <div class="chart-legend-list">
-                                        <div class="chart-legend-item"><span class="left"><span class="stat-dot" style="background:#10b981;"></span>Completed</span><span class="fw-semibold">{{ supervisor_chart_data.task_statuses.values[3] }}</span></div>
-                                        <div class="chart-legend-item"><span class="left"><span class="stat-dot" style="background:#3b82f6;"></span>Submitted</span><span class="fw-semibold">{{ supervisor_chart_data.task_statuses.values[2] }}</span></div>
-                                        <div class="chart-legend-item"><span class="left"><span class="stat-dot" style="background:#f59e0b;"></span>In Progress / Pending</span><span class="fw-semibold">{{ supervisor_chart_data.task_statuses.values[0] + supervisor_chart_data.task_statuses.values[1] }}</span></div>
-                                        <div class="chart-legend-item"><span class="left"><span class="stat-dot" style="background:#ef4444;"></span>Overdue / Revision</span><span class="fw-semibold">{{ supervisor_chart_data.task_statuses.values[4] + supervisor_chart_data.task_statuses.values[5] }}</span></div>
+                                        <div class="chart-legend-item"><span class="left"><span class="stat-dot" style="background:#10b981;"></span>Completed</span><span class="fw-semibold">{{ supervisor_chart_data['task_statuses']['values'][3] }}</span></div>
+                                        <div class="chart-legend-item"><span class="left"><span class="stat-dot" style="background:#3b82f6;"></span>Submitted</span><span class="fw-semibold">{{ supervisor_chart_data['task_statuses']['values'][2] }}</span></div>
+                                        <div class="chart-legend-item"><span class="left"><span class="stat-dot" style="background:#f59e0b;"></span>In Progress / Pending</span><span class="fw-semibold">{{ supervisor_chart_data['task_statuses']['values'][0] + supervisor_chart_data['task_statuses']['values'][1] }}</span></div>
+                                        <div class="chart-legend-item"><span class="left"><span class="stat-dot" style="background:#ef4444;"></span>Overdue / Revision</span><span class="fw-semibold">{{ supervisor_chart_data['task_statuses']['values'][4] + supervisor_chart_data['task_statuses']['values'][5] }}</span></div>
                                     </div>
                                 </div>
                             </div>
@@ -408,7 +408,7 @@
                         {% set ps = all_project_statuses.get(group.id) %}
                         {% set pd = all_project_details.get(group.id) %}
                         {% set prop = group_proposal_statuses.get(group.id) %}
-                        {% set prog = pd.progress if pd and pd.progress is not None else 0 %}
+                        {% set prog = pd.progress if pd and pd.progress is not none else 0 %}
                         {% set gstatus = ps.status if ps else 'Pending' %}
                         <div class="col-lg-6 sup-group-card" data-status="{{ gstatus }}" data-search="{{ (group.group_id ~ ' ' ~ (group.project_title or '') ~ ' ' ~ (group_leaders.get(group.id, '')))|lower }}">
                             <div class="card h-100">
@@ -960,7 +960,7 @@
                                         <tr>
                                             <td><span class="badge bg-light text-dark border">{{ g.group_id }}</span></td>
                                             <td class="fw-semibold">{{ g.project_title }}</td>
-                                            <td><strong>{{ pd.progress if pd and pd.progress is not None else 0 }}%</strong></td>
+                                            <td><strong>{{ pd.progress if pd and pd.progress is not none else 0 }}%</strong></td>
                                             <td><span class="badge bg-primary">{{ ps.status if ps else 'Pending' }}</span></td>
                                             <td class="small text-muted">{{ (ps.feedback[:90] ~ ('...' if ps.feedback|length > 90 else '')) if ps and ps.feedback else '—' }}</td>
                                         </tr>
