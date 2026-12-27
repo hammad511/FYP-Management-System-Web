@@ -1,6 +1,5 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -8,443 +7,193 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
     <link href="{{ url_for('static', filename='css/modern-ui.css') }}" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <style>
-        .navbar { position: relative; z-index: 1050; }
-        .dashboard-header {
-            background: linear-gradient(135deg, var(--primary-600) 0%, var(--primary-700) 100%);
-            color: white; padding: 2rem 1.5rem; margin: 0;
-            border-radius: 0 0 var(--radius-xl) var(--radius-xl);
-            position: relative; z-index: 1000; overflow: visible;
-        }
-        .welcome-text { font-size: 1.75rem; font-weight: 700; margin-bottom: 0.5rem; }
-        .subtitle-text { opacity: 0.9; font-weight: 500; }
-        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.5rem; margin-bottom: 2rem; }
-        .content-section { display: none; animation: fadeInUp 0.5s ease-out; }
-        .content-section.active { display: block; }
-        .quick-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
-        .quick-action-card {
-            background: white; border-radius: var(--radius-lg); padding: 1.5rem; text-align: center;
-            box-shadow: var(--shadow-sm); border: 1px solid var(--gray-200);
-            transition: all 0.3s ease; cursor: pointer; text-decoration: none; color: var(--gray-800);
-        }
-        .quick-action-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-lg); border-color: var(--primary-300); color: var(--primary-700); }
-        .quick-action-card i { font-size: 2.5rem; color: var(--primary-600); margin-bottom: 1rem; }
-        .stat-card {
-            background: white; border-radius: var(--radius-lg); padding: 1.5rem; box-shadow: var(--shadow-sm); border: 1px solid rgba(150, 150, 170, 0.12);
-            transition: transform 0.2s ease;
-        }
-        .stat-card:hover { transform: translateY(-2px); }
-        .stat-card .stat-value { font-size: 2rem; font-weight: 700; margin-top: 0.75rem; }
-        .stat-card .stat-label { color: #6c757d; margin-top: 0.25rem; }
-        .mini-card { background: white; border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); border: 1px solid rgba(150, 150, 170, 0.12); }
-        .mini-card .card-body { padding: 1.25rem; }
-        .dashboard-pill { border-radius: 999px; padding: .35rem .85rem; font-size: .82rem; }
-        .dashboard-progress-ring {
-            width: 160px;
-            height: 160px;
-            border-radius: 50%;
-            background: radial-gradient(circle at center, rgba(255,255,255,0.9) 60%, transparent 61%), conic-gradient(var(--primary-600) {{ project_progress }}%, #e9ecef 0);
-            display: grid;
-            place-items: center;
-            color: #343a40;
-            font-weight: 700;
-            position: relative;
-        }
-        .dashboard-progress-ring::before {
-            content: '';
-            width: 120px;
-            height: 120px;
-            border-radius: 50%;
-            background: white;
-            position: absolute;
-        }
-        .dashboard-progress-ring span {
-            position: relative;
-            z-index: 1;
-            font-size: 1.75rem;
-        }
-        .project-summary-card, .document-card, .remark-card {
-            border-radius: var(--radius-lg);
-            border: 1px solid rgba(150, 150, 170, 0.12);
-            box-shadow: var(--shadow-sm);
-            background: white;
-        }
-        .project-summary-card .card-body,
-        .document-card .card-body,
-        .remark-card .card-body {
-            padding: 1.5rem;
-        }
-        .project-metric {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 1rem 1.25rem;
-            border-radius: var(--radius-lg);
-            background: #f8f9fa;
-            margin-bottom: 1rem;
-        }
-        .project-metric h6 {
-            margin-bottom: 0;
-            font-size: 0.95rem;
-            font-weight: 600;
-        }
-        .project-metric span {
-            font-weight: 700;
-            color: #343a40;
-        }
-        .member-pill {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.4rem;
-            padding: 0.45rem 0.85rem;
-            border-radius: 999px;
-            background: #eff2ff;
-            color: #1f3b88;
-            font-size: 0.88rem;
-            margin-right: 0.5rem;
-            margin-bottom: 0.5rem;
-        }
-        .timeline-step {
-            position: relative;
-            padding-left: 2.5rem;
-            margin-bottom: 1.5rem;
-        }
-        .timeline-step::before {
-            content: '';
-            position: absolute;
-            left: 0.6rem;
-            top: 0.35rem;
-            width: 0.9rem;
-            height: 0.9rem;
-            border-radius: 50%;
-            background: #dee2e6;
-        }
-        .timeline-step.completed::before {
-            background: #0d6efd;
-        }
-        .timeline-step .step-title {
-            margin-bottom: 0.25rem;
-            font-weight: 600;
-        }
-        .timeline-step .step-meta {
-            color: #6c757d;
-            font-size: 0.9rem;
-        }
-        .timeline-step.completed .step-title {
-            color: #0d6efd;
-        }
-        .timeline-step:last-child { margin-bottom: 0; }
-        .remarks-summary-card {
-            border-radius: var(--radius-lg);
-            border: 1px solid rgba(150, 150, 170, 0.14);
-            box-shadow: var(--shadow-sm);
-            background: white;
-            min-height: 140px;
-        }
-        .remarks-summary-card .card-body {
-            padding: 1.35rem;
-        }
-        .remarks-summary-card .metric-icon {
-            width: 48px;
-            height: 48px;
-            border-radius: 15px;
-            display: grid;
-            place-items: center;
-            background: rgba(13, 110, 253, 0.08);
-            color: #0d6efd;
-            font-size: 1.4rem;
-        }
-        .remark-item {
-            transition: background 0.2s ease, transform 0.2s ease;
-        }
-        .remark-item:hover {
-            background: #f8f9fa;
-            transform: translateX(1px);
-        }
-        .remark-info-badge {
-            min-width: 130px;
-        }
-        .remark-list-search {
-            border-radius: 1rem;
-            box-shadow: 0 10px 30px rgba(16, 24, 40, 0.04);
-        }
-        .submission-card {
-            border-radius: var(--radius-lg);
-            border: 1px solid rgba(150, 150, 170, 0.12);
-            box-shadow: var(--shadow-sm);
-            background: white;
-        }
-        .submission-card .card-body {
-            padding: 1.75rem;
-        }
-        .upload-dropzone {
-            border: 2px dashed #cfe2ff;
-            border-radius: 1rem;
-            min-height: 180px;
-            display: grid;
-            place-items: center;
-            background: #f8fbff;
-            transition: background 0.2s ease, border-color 0.2s ease;
-            text-align: center;
-            cursor: pointer;
-        }
-        .upload-dropzone.dragover {
-            background: rgba(13, 110, 253, 0.05);
-            border-color: #0d6efd;
-        }
-        .upload-dropzone i {
-            font-size: 2rem;
-            color: #0d6efd;
-        }
-        .upload-dropzone .dropzone-text {
-            margin-top: 1rem;
-            color: #495057;
-        }
-        .upload-dropzone .dropzone-button {
-            margin-top: 0.75rem;
-        }
-        .submission-guidelines {
-            border-radius: var(--radius-lg);
-            border: 1px solid rgba(150, 150, 170, 0.12);
-            background: #f8fbff;
-        }
-        .submission-guidelines .card-body {
-            padding: 1.5rem;
-        }
-        .submission-guidelines .list-group-item {
-            border: 0;
-            padding-left: 0;
-            padding-right: 0;
-            color: #495057;
-        }
-        .submission-filter-bar {
-            border-radius: 1rem;
-            border: 1px solid rgba(150, 150, 170, 0.12);
-            box-shadow: 0 10px 30px rgba(16, 24, 40, 0.04);
-            background: white;
-        }
-        .submission-filter-bar .form-select,
-        .submission-filter-bar .btn {
-            min-height: 48px;
-        }
-        .submission-status-pill {
-            min-width: 110px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-        }
-        .submission-table-wrapper {
-            overflow-x: auto;
-        }
-        .assigned-summary-card {
-            border-radius: 1rem;
-            border: 1px solid rgba(150, 150, 170, 0.15);
-            box-shadow: 0 10px 24px rgba(16, 24, 40, 0.04);
-            transition: transform 0.2s ease, box-shadow 0.2s ease;
-        }
-        .assigned-summary-card:hover {
-            transform: translateY(-2px);
-        }
-        .assigned-work-filter-bar {
-            border-radius: 1rem;
-            border: 1px solid rgba(150, 150, 170, 0.12);
-            background: #ffffff;
-            box-shadow: 0 10px 30px rgba(16, 24, 40, 0.04);
-            padding: 1.25rem;
-        }
-        .assigned-work-filter-bar .form-control,
-        .assigned-work-filter-bar .form-select {
-            min-height: 48px;
-        }
-        .task-chip {
-            border-radius: 999px;
-            padding: 0.45rem 0.9rem;
-            font-size: 0.78rem;
-            letter-spacing: 0.02em;
-        }
-        .task-chip.urgent { background: rgba(220, 53, 69, 0.12); color: #bb2d3b; }
-        .task-chip.high { background: rgba(255, 193, 7, 0.15); color: #856404; }
-        .task-chip.medium { background: rgba(13, 110, 253, 0.12); color: #0d6efd; }
-        .task-chip.low { background: rgba(108, 117, 125, 0.12); color: #495057; }
-        .status-pill {
-            border-radius: 999px;
-            padding: 0.4rem 0.85rem;
-            font-size: 0.78rem;
-        }
-        .task-icon {
-            width: 40px;
-            height: 40px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            border-radius: 12px;
-            background: rgba(13, 110, 253, 0.1);
-            color: #0d6efd;
-        }
-        .assigned-work-table tbody tr:hover {
-            background: #f8f9fa;
-        }
-        
-        /* Real-time update visual feedback */
-        .last-updated-time {
-            font-size: 0.75rem;
-            color: var(--gray-500);
-            margin-top: 0.5rem;
-            transition: opacity 1s ease-out;
-        }
-        .highlight-update {
-            animation: highlightPulse 2s ease-out;
-            background-color: rgba(13, 110, 253, 0.1) !important;
-        }
-        @keyframes highlightPulse {
-            0% { background-color: rgba(13, 110, 253, 0.1); }
-            50% { background-color: rgba(13, 110, 253, 0.2); }
-            100% { background-color: transparent; }
-        }
-        
-        @media (max-width: 768px) {
-            .stats-grid { grid-template-columns: repeat(2, 1fr); gap: 1rem; }
-            .quick-actions { grid-template-columns: 1fr; }
-            .sidebar { position: fixed; left: -100%; top: 0; z-index: 1000; transition: left 0.3s ease; }
-            .sidebar.show { left: 0; }
-            .main-content { margin-left: 0; }
-        }
-    </style>
+    <link href="{{ url_for('static', filename='css/fyp-unified.css') }}" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
-
-<body>
-    {% set today_schedules = today_schedules if today_schedules is defined else [] %}
-    {% set tomorrow_schedules = tomorrow_schedules if tomorrow_schedules is defined else [] %}
-    {% set upcoming_deadlines = upcoming_deadlines if upcoming_deadlines is defined else [] %}
-    {% set project_progress = project_progress if project_progress is defined else 0 %}
-    {% set all_assigned_works = all_assigned_works if all_assigned_works is defined else [] %}
-    {% set all_vivas = all_vivas if all_vivas is defined else [] %}
-    {% set student_group = student_group if student_group is defined else None %}
-
-<body>
-    <!-- Modern Navbar -->
-    <nav class="navbar navbar-expand-lg navbar-dark">
+<body class="fyp-shell role-student">
+    <!-- Sticky Navbar -->
+    <nav class="navbar navbar-expand-lg">
         <div class="container-fluid">
-            <a class="navbar-brand" href="#">
-                <i class="bi bi-mortarboard me-2"></i>
+            <button class="btn btn-outline-secondary btn-sm me-2 sidebar-toggle" type="button" id="sidebarToggle" aria-label="Toggle menu">
+                <i class="bi bi-list fs-5"></i>
+            </button>
+            <a class="navbar-brand" href="{{ url_for('dashboard_student') }}">
+                <span class="brand-mark"><i class="bi bi-mortarboard-fill"></i></span>
                 <span>FYP Student</span>
             </a>
-            <div class="d-flex ms-auto">
+            {% if student_group %}
+            <span class="role-chip d-none d-md-inline-flex ms-2"><i class="bi bi-people-fill"></i> {{ student_group.group_id }}{% if is_group_leader %} · Leader{% endif %}</span>
+            {% endif %}
+
+            <div class="d-flex align-items-center gap-2 ms-auto">
+                <span class="live-sync-pill d-none d-sm-inline-flex">
+                    <span class="live-sync-dot"></span><span>Live Sync</span>
+                </span>
+
+                <!-- Notifications Bell -->
                 <div class="dropdown">
-                    <button class="btn btn-light btn-sm py-2 px-3" type="button" id="userDropdown" data-bs-toggle="dropdown">
-                        <i class="bi bi-person-circle me-2"></i>
-                        <span>{{ current_user.first_name }}</span>
-                        <i class="bi bi-chevron-down ms-2"></i>
+                    <button class="top-icon-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Notifications">
+                        <i class="bi bi-bell"></i>
+                        {% if unread_notifications_count > 0 %}
+                        <span class="badge rounded-pill bg-danger">{{ unread_notifications_count }}</span>
+                        {% endif %}
                     </button>
-                    <ul class="dropdown-menu dropdown-menu-end">
-                        <li><a class="dropdown-item" href="{{ url_for('profile') }}">
-                            <i class="bi bi-person me-2"></i>Profile
-                        </a></li>
-                        <li><hr class="dropdown-divider"></li>
-                        <li><a class="dropdown-item text-danger" href="{{ url_for('logout') }}">
-                            <i class="bi bi-box-arrow-right me-2"></i>Logout
-                        </a></li>
+                    <div class="dropdown-menu dropdown-menu-end shadow border p-0" style="width:320px;max-height:380px;overflow-y:auto;">
+                        <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom bg-light">
+                            <span class="fw-bold small">Notifications</span>
+                            {% if unread_notifications_count > 0 %}
+                            <form action="{{ url_for('mark_notifications_read') }}" method="POST" class="m-0">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-link btn-sm p-0 text-decoration-none small">Mark all read</button>
+                            </form>
+                            {% endif %}
+                        </div>
+                        {% if student_notifications %}
+                            {% for n in student_notifications %}
+                            <div class="px-3 py-2 border-bottom {{ 'bg-primary-subtle' if not n.is_read else '' }}">
+                                <div class="small fw-semibold">{{ n.message }}</div>
+                                <div class="text-muted" style="font-size:0.72rem;">{{ n.created_at.strftime('%d %b %Y, %H:%M') if n.created_at else '' }}</div>
+                            </div>
+                            {% endfor %}
+                        {% else %}
+                            <div class="p-4 text-center text-muted small">No notifications yet.</div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- User Dropdown -->
+                <div class="dropdown">
+                    <button class="btn btn-light btn-sm border py-1 px-2 px-sm-3 d-flex align-items-center gap-2 rounded-3" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        <span class="avatar-initials" style="width:28px;height:28px;font-size:0.72rem;border-radius:8px;">
+                            {{ ((current_user.first_name or 'S')[:1] ~ (current_user.last_name or '')[:1])|upper }}
+                        </span>
+                        <span class="fw-semibold d-none d-md-inline">{{ current_user.first_name }}</span>
+                        <i class="bi bi-chevron-down small text-muted"></i>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end shadow-sm border">
+                        <li class="px-3 py-2 border-bottom">
+                            <div class="fw-semibold small">{{ current_user.first_name }} {{ current_user.last_name }}</div>
+                            <div class="text-muted" style="font-size:0.75rem;">{{ current_user.email }}</div>
+                        </li>
+                        <li><a class="dropdown-item py-2" href="{{ url_for('profile') }}"><i class="bi bi-person me-2 text-primary"></i>My Profile &amp; Password</a></li>
+                        <li><a class="dropdown-item py-2" href="{{ url_for('student_schedule') }}"><i class="bi bi-calendar-week me-2 text-info"></i>Full Weekly Schedule</a></li>
+                        <li><hr class="dropdown-divider my-1"></li>
+                        <li><a class="dropdown-item py-2 text-danger" href="{{ url_for('logout') }}"><i class="bi bi-box-arrow-right me-2"></i>Logout</a></li>
                     </ul>
                 </div>
             </div>
         </div>
     </nav>
 
-    <!-- Toast Notifications Container -->
-    <div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 9999;">
-        <div id="updateToast" class="toast align-items-center text-white bg-success border-0" role="alert" aria-live="assertive" aria-atomic="true">
-            <div class="d-flex">
-                <div class="toast-body">
-                    <i class="bi bi-check-circle-fill me-2"></i>
-                    Dashboard updated successfully
-                </div>
-                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Dashboard Header -->
-    <div class="dashboard-header">
+    <!-- Energetic Hero Header -->
+    <div class="fyp-hero">
         <div class="container-fluid">
-            <div class="row align-items-center">
-                <div class="col-md-8">
-                    <h1 class="welcome-text">Welcome back, {{ current_user.first_name }}! 👋</h1>
-                    <p class="subtitle-text">Track your FYP progress and schedule</p>
+            <div class="row align-items-center g-3">
+                <div class="col-lg-8">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                        <span class="hero-badge"><i class="bi bi-rocket-takeoff-fill"></i> Student Portal</span>
+                        {% if student_group %}
+                        <span class="hero-badge"><i class="bi bi-folder2-open"></i> {{ student_group.group_id }} — {{ student_group.project_title }}</span>
+                        {% endif %}
+                        {% if is_group_leader %}
+                        <span class="hero-badge" style="background:rgba(250,204,21,0.3);"><i class="bi bi-star-fill"></i> Group Leader</span>
+                        {% endif %}
+                    </div>
+                    <h1>Welcome back, {{ current_user.first_name }}!</h1>
+                    <p>Track your Final Year Project milestones, submit deliverables, collaborate with your supervisor, and prepare for viva defense.</p>
                 </div>
-                <div class="col-md-4 text-end">
-                    <div class="d-flex flex-column align-items-end">
-                        <div class="text-white-50 small mb-1">
-                            <i class="bi bi-arrow-clockwise me-1"></i>Auto-refresh enabled
+                <div class="col-lg-4 text-lg-end">
+                    <div class="d-flex justify-content-lg-end">
+                        <div class="header-date-pill">
+                            <i class="bi bi-calendar3 fs-5"></i>
+                            <div class="text-start">
+                                <div class="date-main">Today</div>
+                                <div class="date-sub">--:--</div>
+                            </div>
                         </div>
-                        <div class="last-updated-time text-white-50 small"></div>
                     </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <div class="container-fluid">
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+    <div class="container-fluid px-0">
         <div class="row g-0">
-            <!-- Modern Sidebar -->
-            <div class="col-lg-2 p-0 sidebar">
-                <div class="d-flex flex-column flex-shrink-0 p-3">
-                    <ul class="nav nav-pills flex-column gap-2">
+            <!-- Sidebar -->
+            <div class="col-lg-2 sidebar" id="sidebarNav">
+                <div class="d-flex flex-column">
+                    <div class="sidebar-group-label">Overview</div>
+                    <ul class="nav nav-pills flex-column">
                         <li class="nav-item">
-                            <a href="#dashboard" class="nav-link active section-link" data-section="dashboard">
-                                <i class="bi bi-grid me-3"></i>Dashboard
+                            <a href="#" class="nav-link active section-link" data-section="dashboard">
+                                <i class="bi bi-grid-1x2"></i><span>Dashboard</span>
                             </a>
                         </li>
                         <li class="nav-item">
-                            <a href="#schedule" class="nav-link section-link" data-section="schedule">
-                                <i class="bi bi-calendar-week me-3"></i>Schedule
+                            <a href="#" class="nav-link section-link" data-section="my-project">
+                                <i class="bi bi-folder2-open"></i><span>My Project</span>
                             </a>
                         </li>
+                        {% if student_group %}
                         <li class="nav-item">
-                            <a href="#my-project" class="nav-link section-link" data-section="my-project">
-                                <i class="bi bi-kanban me-3"></i>My Project
-                            </a>
-                        </li>
-                        {% if is_group_leader %}
-                        <li class="nav-item">
-                            <a href="#project-proposal" class="nav-link section-link" data-section="project-proposal">
-                                <i class="bi bi-file-text me-3"></i>Project Proposal
+                            <a href="#" class="nav-link section-link" data-section="project-proposal">
+                                <i class="bi bi-lightbulb"></i><span>Proposals</span>
+                                <span class="badge bg-info text-dark ms-auto">{{ group_proposals|length }}</span>
                             </a>
                         </li>
                         {% endif %}
+                    </ul>
+
+                    <div class="sidebar-group-label">Deliverables</div>
+                    <ul class="nav nav-pills flex-column">
                         <li class="nav-item">
-                            <a href="#feedback" class="nav-link section-link" data-section="feedback">
-                                <i class="bi bi-chat-left-text me-3"></i>Supervisor Remarks
+                            <a href="#" class="nav-link section-link" data-section="assigned-work">
+                                <i class="bi bi-list-task"></i><span>Assigned Tasks</span>
+                                {% if assigned_work_pending > 0 %}
+                                <span class="badge bg-warning text-dark ms-auto">{{ assigned_work_pending }}</span>
+                                {% endif %}
                             </a>
                         </li>
                         <li class="nav-item">
-                            <a href="#submissions" class="nav-link section-link" data-section="submissions">
-                                <i class="bi bi-cloud-arrow-up me-3"></i>Submissions
+                            <a href="#" class="nav-link section-link" data-section="submissions">
+                                <i class="bi bi-cloud-arrow-up"></i><span>Submissions</span>
+                                <span class="badge bg-primary ms-auto">{{ submissions|length }}</span>
                             </a>
                         </li>
                         <li class="nav-item">
-                            <a href="#assigned-work" class="nav-link section-link" data-section="assigned-work">
-                                <i class="bi bi-list-task me-3"></i>Assigned Work
+                            <a href="#" class="nav-link section-link" data-section="feedback">
+                                <i class="bi bi-chat-left-text"></i><span>Feedback</span>
+                                <span class="badge bg-secondary ms-auto">{{ total_remarks }}</span>
+                            </a>
+                        </li>
+                    </ul>
+
+                    <div class="sidebar-group-label">Schedule &amp; Files</div>
+                    <ul class="nav nav-pills flex-column">
+                        <li class="nav-item">
+                            <a href="#" class="nav-link section-link" data-section="schedule">
+                                <i class="bi bi-calendar-check"></i><span>Schedule &amp; Vivas</span>
                             </a>
                         </li>
                         <li class="nav-item">
-                            <a href="#resources" class="nav-link section-link" data-section="resources">
-                                <i class="bi bi-journal-text me-3"></i>Resources
+                            <a href="#" class="nav-link section-link" data-section="resources">
+                                <i class="bi bi-journal-text"></i><span>Resources</span>
+                                <span class="badge bg-secondary ms-auto">{{ resources|length }}</span>
                             </a>
                         </li>
                     </ul>
                 </div>
             </div>
 
-            <!-- Main Content Area -->
-            <div class="col-lg-10 main-content p-4">
-
-                <!-- Flash Messages -->
+            <!-- Main Content -->
+            <div class="col-lg-10 main-content">
                 {% with messages = get_flashed_messages(with_categories=true) %}
                 {% if messages %}
                     {% for category, message in messages %}
-                        <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show" role="alert">
-                            <i class="bi {% if category == 'success' %}bi-check-circle{% elif category == 'danger' %}bi-exclamation-triangle{% else %}bi-info-circle{% endif %} me-2"></i>
+                        <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show shadow-sm border-0" role="alert">
+                            <i class="bi {% if category == 'success' %}bi-check-circle-fill{% elif category == 'danger' %}bi-exclamation-triangle-fill{% else %}bi-info-circle-fill{% endif %} me-2"></i>
                             {{ message }}
                             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                         </div>
@@ -452,1374 +201,983 @@
                 {% endif %}
                 {% endwith %}
 
-                <!-- Dashboard Section -->
+                <!-- SECTION 1: DASHBOARD -->
                 <div id="dashboard" class="content-section active">
-                    <div class="row g-4">
-                        <div class="col-12">
-                            <div class="row g-3">
-                                <div class="col-sm-6 col-xl-3">
-                                    <div class="stat-card">
-                                        <div class="d-flex align-items-center gap-3">
-                                            <div class="p-3 rounded-3 bg-primary bg-opacity-10">
-                                                <i class="bi bi-percent fs-3 text-primary"></i>
-                                            </div>
-                                            <div>
-                                                <div class="text-uppercase text-muted small">Project Progress</div>
-                                                <div class="stat-value">{{ project_progress }}%</div>
-                                            </div>
-                                        </div>
-                                        <div class="mt-3">
-                                            <div class="progress" style="height: 8px;">
-                                                <div class="progress-bar bg-primary" role="progressbar" style="width: {{ project_progress }}%;" aria-valuenow="{{ project_progress }}" aria-valuemin="0" aria-valuemax="100"></div>
-                                            </div>
+                    {% if latest_project_status %}
+                    <div class="alert alert-{{ 'success' if latest_project_status.status in ['Accepted', 'Completed'] else ('danger' if latest_project_status.status == 'Deferred' else 'info') }} border-0 shadow-sm d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+                        <div>
+                            <i class="bi bi-award-fill me-2"></i>
+                            <strong>Evaluation Status: {{ latest_project_status.status }}</strong>
+                            {% if latest_project_status.student_feedback %}
+                            — <span>{{ latest_project_status.student_feedback }}</span>
+                            {% endif %}
+                        </div>
+                        <small class="opacity-75">Updated {{ latest_project_status.updated_at.strftime('%d %b %Y') if latest_project_status.updated_at else '' }}</small>
+                    </div>
+                    {% endif %}
+
+                    <div class="kpi-grid-4">
+                        <div class="fyp-kpi-card" style="--kpi-accent:#0284c7;">
+                            <div>
+                                <div class="kpi-head">
+                                    <span class="kpi-icon" style="background:#f0f9ff;color:#0284c7;"><i class="bi bi-speedometer2"></i></span>
+                                    <span class="kpi-value">{{ project_progress }}%</span>
+                                </div>
+                                <div class="kpi-label">FYP Progress</div>
+                                <div class="kpi-sub">{{ student_group.group_id if student_group else 'Not grouped yet' }}</div>
+                            </div>
+                            <div class="kpi-footer">
+                                <span class="status-pill info">{{ project_milestones|length }} milestones</span>
+                                <a href="#" class="kpi-link section-link" data-section="my-project">Project <i class="bi bi-arrow-right"></i></a>
+                            </div>
+                        </div>
+
+                        <div class="fyp-kpi-card" style="--kpi-accent:#f59e0b;">
+                            <div>
+                                <div class="kpi-head">
+                                    <span class="kpi-icon" style="background:#fffbeb;color:#d97706;"><i class="bi bi-list-task"></i></span>
+                                    <span class="kpi-value" data-stat="work-total">{{ assigned_work_total }}</span>
+                                </div>
+                                <div class="kpi-label">Assigned Tasks</div>
+                                <div class="kpi-sub"><span data-stat="work-pending">{{ assigned_work_pending }}</span> active · {{ assigned_work_overdue }} overdue</div>
+                            </div>
+                            <div class="kpi-footer">
+                                <span class="status-pill {{ 'danger' if assigned_work_overdue > 0 else 'online' }}">{{ assigned_work_completed }} done</span>
+                                <a href="#" class="kpi-link section-link" data-section="assigned-work">Tasks <i class="bi bi-arrow-right"></i></a>
+                            </div>
+                        </div>
+
+                        <div class="fyp-kpi-card" style="--kpi-accent:#10b981;">
+                            <div>
+                                <div class="kpi-head">
+                                    <span class="kpi-icon" style="background:#ecfdf5;color:#059669;"><i class="bi bi-cloud-check-fill"></i></span>
+                                    <span class="kpi-value">{{ submissions|length }}</span>
+                                </div>
+                                <div class="kpi-label">Submissions</div>
+                                <div class="kpi-sub">Uploaded deliverables</div>
+                            </div>
+                            <div class="kpi-footer">
+                                <span class="status-pill upcoming">{{ total_remarks }} remarks</span>
+                                <a href="#" class="kpi-link section-link" data-section="submissions">Upload <i class="bi bi-arrow-right"></i></a>
+                            </div>
+                        </div>
+
+                        <div class="fyp-kpi-card" style="--kpi-accent:#8b5cf6;">
+                            <div>
+                                <div class="kpi-head">
+                                    <span class="kpi-icon" style="background:#f5f3ff;color:#7c3aed;"><i class="bi bi-calendar-check-fill"></i></span>
+                                    <span class="kpi-value">{{ student_vivas|length }}</span>
+                                </div>
+                                <div class="kpi-label">Viva Sessions</div>
+                                <div class="kpi-sub">{{ today_schedules|length }} classes today</div>
+                            </div>
+                            <div class="kpi-footer">
+                                <span class="status-pill info">{{ today }}</span>
+                                <a href="{{ url_for('student_schedule') }}" class="kpi-link">Schedule <i class="bi bi-arrow-right"></i></a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Interactive Charts Row -->
+                    <div class="row g-3 mb-3">
+                        <div class="col-xl-4">
+                            <div class="fyp-panel">
+                                <div class="panel-header">
+                                    <h5 class="panel-title"><i class="bi bi-bullseye text-primary"></i>FYP Completion</h5>
+                                    <a href="#" class="kpi-link section-link" data-section="my-project">Details</a>
+                                </div>
+                                <div class="panel-body d-flex flex-column justify-content-center align-items-center">
+                                    <div class="chart-doughnut-wrap">
+                                        <canvas id="studentProgressChart"></canvas>
+                                        <div class="chart-center-stat">
+                                            <div class="num">{{ project_progress }}%</div>
+                                            <div class="caption">Complete</div>
                                         </div>
                                     </div>
-                                </div>
-                                <div class="col-sm-6 col-xl-3">
-                                    <div class="stat-card">
-                                        <div class="d-flex align-items-center gap-3">
-                                            <div class="p-3 rounded-3 bg-success bg-opacity-10">
-                                                <i class="bi bi-calendar-day fs-3 text-success"></i>
-                                            </div>
-                                            <div>
-                                                <div class="text-uppercase text-muted small">Today's Classes</div>
-                                                <div class="stat-value">{{ today_schedules|length }}</div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="col-sm-6 col-xl-3">
-                                    <div class="stat-card">
-                                        <div class="d-flex align-items-center gap-3">
-                                            <div class="p-3 rounded-3 bg-info bg-opacity-10">
-                                                <i class="bi bi-list-task fs-3 text-info"></i>
-                                            </div>
-                                            <div>
-                                                <div class="text-uppercase text-muted small">Assigned Tasks</div>
-                                                <div class="stat-value">{{ assigned_works|length }}</div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="col-sm-6 col-xl-3">
-                                    <div class="stat-card">
-                                        <div class="d-flex align-items-center gap-3">
-                                            <div class="p-3 rounded-3 bg-danger bg-opacity-10">
-                                                <i class="bi bi-chat-left-text fs-3 text-danger"></i>
-                                            </div>
-                                            <div>
-                                                <div class="text-uppercase text-muted small">Remarks Received</div>
-                                                <div class="stat-value">{{ remarks|length }}</div>
-                                            </div>
-                                        </div>
+                                    <div class="text-center mt-3 small text-muted">
+                                        Supervisor: <strong>{{ (supervisor.first_name ~ ' ' ~ supervisor.last_name) if supervisor else 'Unassigned' }}</strong>
                                     </div>
                                 </div>
                             </div>
                         </div>
 
-                        <div class="col-xl-8">
-                            <div class="row g-4">
-                                <div class="col-12">
-                                    <div class="card h-100">
-                                        <div class="card-header bg-white d-flex justify-content-between align-items-center">
-                                            <h5 class="mb-0"><i class="bi bi-calendar-event me-2"></i>Today's Schedule</h5>
-                                            <a href="{{ url_for('student_schedule') }}" class="btn btn-sm btn-outline-primary">View Full Schedule</a>
+                        <div class="col-xl-4">
+                            <div class="fyp-panel">
+                                <div class="panel-header">
+                                    <h5 class="panel-title"><i class="bi bi-pie-chart-fill text-warning"></i>Task Status</h5>
+                                    <a href="#" class="kpi-link section-link" data-section="assigned-work">All Tasks</a>
+                                </div>
+                                <div class="panel-body d-flex flex-column justify-content-between">
+                                    <div class="chart-doughnut-wrap" style="height:170px;width:170px;">
+                                        <canvas id="studentTaskChart"></canvas>
+                                        <div class="chart-center-stat">
+                                            <div class="num">{{ assigned_work_total }}</div>
+                                            <div class="caption">Tasks</div>
                                         </div>
-                                        <div class="card-body">
-                                            {% if today_schedules %}
-                                            <div class="list-group list-group-flush">
-                                                {% for schedule in today_schedules %}
-                                                <div class="list-group-item px-0 py-3">
-                                                    <div class="d-flex justify-content-between align-items-start mb-2">
-                                                        <div>
-                                                            <h6 class="mb-1">{{ schedule.subject }}</h6>
-                                                            <p class="mb-1 text-muted">{{ schedule.time }} · {{ schedule.class_name }}</p>
-                                                        </div>
-                                                        <span class="badge bg-{{ 'success' if schedule.status == 'Ongoing' else 'info' if schedule.status == 'Upcoming' else 'secondary' }} rounded-pill">{{ schedule.status }}</span>
-                                                    </div>
-                                                    <p class="mb-1"><i class="bi bi-geo-alt me-1"></i>{{ schedule.room }}</p>
-                                                    <small class="text-muted"><i class="bi bi-person me-1"></i>{{ schedule.teacher }}</small>
-                                                </div>
-                                                {% endfor %}
-                                            </div>
-                                            {% else %}
-                                            <div class="text-center py-5 text-muted">
-                                                <i class="bi bi-calendar-x fs-1"></i>
-                                                <p class="mt-3 mb-0">No classes scheduled for today.</p>
-                                            </div>
-                                            {% endif %}
-                                        </div>
+                                    </div>
+                                    <div class="chart-legend-list">
+                                        <div class="chart-legend-item"><span class="left"><span class="stat-dot" style="background:#10b981;"></span>Completed</span><span class="fw-semibold">{{ assigned_work_completed }}</span></div>
+                                        <div class="chart-legend-item"><span class="left"><span class="stat-dot" style="background:#f59e0b;"></span>Active / Pending</span><span class="fw-semibold">{{ assigned_work_pending }}</span></div>
+                                        <div class="chart-legend-item"><span class="left"><span class="stat-dot" style="background:#ef4444;"></span>Overdue</span><span class="fw-semibold">{{ assigned_work_overdue }}</span></div>
                                     </div>
                                 </div>
                             </div>
                         </div>
+
                         <div class="col-xl-4">
-                            <div class="card mb-4">
-                                <div class="card-header bg-white">
-                                    <h5 class="mb-0"><i class="bi bi-speedometer2 me-2"></i>Project Progress</h5>
+                            <div class="fyp-panel">
+                                <div class="panel-header">
+                                    <h5 class="panel-title"><i class="bi bi-alarm text-danger"></i>Upcoming Deadlines &amp; Vivas</h5>
+                                    <a href="#" class="kpi-link section-link" data-section="schedule">Schedule</a>
                                 </div>
-                                <div class="card-body text-center">
-                                    <div class="progress-circle" style="--percentage: {{ project_progress }};"><span>{{ project_progress }}%</span></div>
-                                    <h4 class="mt-3 mb-1">Overall Progress</h4>
-                                    <p class="text-muted mb-3">Based on your group's current updates.</p>
-                                    <div class="progress" style="height: 16px; border-radius: 12px; overflow: hidden;">
-                                        <div class="progress-bar {% if project_progress >= 75 %}bg-success{% elif project_progress >= 40 %}bg-warning{% else %}bg-danger{% endif %}" role="progressbar" style="width: {{ project_progress }}%" aria-valuenow="{{ project_progress }}" aria-valuemin="0" aria-valuemax="100"></div>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="card h-100">
-                                <div class="card-header bg-white">
-                                    <h5 class="mb-0"><i class="bi bi-clock-history me-2"></i>Upcoming Deadlines</h5>
-                                </div>
-                                <div class="card-body">
-                                    {% if upcoming_deadlines %}
-                                    <ul class="list-group list-group-flush">
-                                        {% for deadline in upcoming_deadlines %}
-                                        <li class="list-group-item px-0 py-3">
-                                            <div class="d-flex justify-content-between align-items-start mb-1">
+                                <div class="panel-body">
+                                    {% if student_vivas %}
+                                        {% for v in student_vivas[:2] %}
+                                        <div class="list-row">
+                                            <div class="left">
+                                                <span class="avatar-initials" style="background:#f5f3ff;color:#7c3aed;"><i class="bi bi-calendar-check"></i></span>
                                                 <div>
-                                                    <h6 class="mb-1">{{ deadline.title }}</h6>
-                                                    <small class="text-muted">{{ deadline.due_date }} · {{ deadline.work_type }}</small>
+                                                    <div class="name">Viva Defense — {{ v.location or 'TBA' }}</div>
+                                                    <div class="meta">{{ v.scheduled_date.strftime('%d %b %Y') }} · {{ v.scheduled_time }}</div>
                                                 </div>
-                                                <span class="badge {% if deadline.days_left < 0 %}bg-danger{% elif deadline.days_left <= 5 %}bg-warning text-dark{% else %}bg-success{% endif %} rounded-pill">{{ deadline.label }}</span>
                                             </div>
-                                        </li>
-                                        {% endfor %}
-                                    </ul>
-                                    {% else %}
-                                    <div class="text-center py-5 text-muted">
-                                        <i class="bi bi-clock fs-1"></i>
-                                        <p class="mt-3 mb-0">No upcoming deadlines found.</p>
-                                    </div>
-                                    {% endif %}
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-xl-4">
-                            <div class="card h-100">
-                                <div class="card-header bg-white">
-                                    <h5 class="mb-0"><i class="bi bi-people me-2"></i>Project Group</h5>
-                                </div>
-                                <div class="card-body">
-                                    {% if student_group %}
-                                        <p class="mb-2"><strong>Group ID:</strong> <span class="badge bg-primary">{{ student_group.group_id }}</span></p>
-                                        <p class="mb-2"><strong>Project Title:</strong><br>{{ student_group.project_title or 'Not assigned yet' }}</p>
-                                        {% if supervisor %}
-                                            <p class="mb-2"><strong>Supervisor:</strong><br>{{ supervisor.first_name }} {{ supervisor.last_name }}</p>
-                                            <p class="text-muted mb-0">{{ supervisor.email }}</p>
-                                        {% else %}
-                                            <p class="text-muted">No supervisor assigned yet.</p>
-                                        {% endif %}
-                                    {% else %}
-                                        <div class="text-center py-4 text-muted">
-                                            <i class="bi bi-people-fill fs-1"></i>
-                                            <p class="mt-3 mb-0">You are not assigned to a project group yet.</p>
+                                            <span class="status-pill upcoming">{{ v.status }}</span>
                                         </div>
+                                        {% endfor %}
                                     {% endif %}
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-xl-8">
-                            <div class="card h-100">
-                                <div class="card-header bg-white">
-                                    <h5 class="mb-0"><i class="bi bi-list-check me-2"></i>Recent Activity</h5>
-                                </div>
-                                <div class="card-body p-0">
-                                    {% if recent_activity %}
-                                    <ul class="list-group list-group-flush activity-list">
-                                        {% for item in recent_activity %}
-                                        <li class="list-group-item px-3 py-3">
-                                            <div class="d-flex align-items-start gap-3">
-                                                <span class="badge bg-light text-primary rounded-circle p-3"><i class="bi {{ item.icon }}"></i></span>
-                                                <div class="flex-grow-1">
-                                                    <h6 class="mb-1">{{ item.title }}</h6>
-                                                    <p class="mb-1 text-muted">{{ item.message }}</p>
-                                                    <small class="text-muted">{{ item.details }}</small>
+                                    {% if upcoming_deadlines %}
+                                        {% for dl in upcoming_deadlines[:3] %}
+                                        <div class="list-row">
+                                            <div class="left">
+                                                <span class="avatar-initials" style="{{ 'background:#fef2f2;color:#dc2626;' if dl.days_left < 0 else 'background:#fffbeb;color:#d97706;' }}"><i class="bi bi-clock"></i></span>
+                                                <div>
+                                                    <div class="name">{{ dl.title }}</div>
+                                                    <div class="meta">Due {{ dl.due_date }}</div>
                                                 </div>
-                                                <small class="text-muted">{{ item.timestamp.strftime('%d %b %Y') }}</small>
                                             </div>
-                                        </li>
-                                        {% endfor %}
-                                    </ul>
-                                    {% else %}
-                                        <div class="text-center py-5 text-muted">
-                                            <i class="bi bi-activity fs-1"></i>
-                                            <p class="mt-3 mb-0">No recent activity yet.</p>
+                                            <span class="status-pill {{ 'danger' if dl.days_left < 0 else 'warning' }}">{{ dl.label }}</span>
                                         </div>
+                                        {% endfor %}
+                                    {% elif not student_vivas %}
+                                        <div class="text-center py-4 text-muted small">No upcoming deadlines or vivas scheduled yet.</div>
                                     {% endif %}
                                 </div>
                             </div>
                         </div>
                     </div>
-                </div>
 
-                <!-- Schedule Section -->
-                <div id="schedule" class="content-section">
-                    <h2 class="mb-4">Class Schedule</h2>
-                    <div class="row">
-                        <div class="col-md-6 mb-4">
-                            <div class="card h-100">
-                                <div class="card-header bg-white">
-                                    <h5 class="mb-0"><i class="bi bi-calendar-day me-2"></i>Today's Classes <span class="badge bg-primary ms-2">{{ today }}</span></h5>
+                    <!-- Today's Classes & Recent Activity -->
+                    <div class="row g-3">
+                        <div class="col-lg-6">
+                            <div class="fyp-panel">
+                                <div class="panel-header">
+                                    <h5 class="panel-title"><i class="bi bi-calendar-day text-primary"></i>Today's Classes ({{ today }})</h5>
+                                    <a href="{{ url_for('student_schedule') }}" class="kpi-link">Full Timetable <i class="bi bi-arrow-right"></i></a>
                                 </div>
-                                <div class="card-body">
+                                <div class="panel-body">
                                     {% if today_schedules %}
-                                        <div class="list-group list-group-flush">
-                                            {% for schedule in today_schedules %}
-                                                <div class="list-group-item px-0">
-                                                    <div class="d-flex w-100 justify-content-between">
-                                                        <h6 class="mb-1">{{ schedule.subject }}</h6>
-                                                        <small class="text-primary fw-bold">{{ schedule.time }}</small>
-                                                    </div>
-                                                    <p class="mb-1"><i class="bi bi-geo-alt me-1"></i>Room: {{ schedule.room }}</p>
-                                                    <small class="text-muted"><i class="bi bi-person me-1"></i>{{ schedule.teacher }}</small>
+                                        {% for sc in today_schedules %}
+                                        <div class="list-row">
+                                            <div class="left">
+                                                <span class="avatar-initials"><i class="bi bi-book"></i></span>
+                                                <div>
+                                                    <div class="name">{{ sc.subject }}</div>
+                                                    <div class="meta">{{ sc.time }} · Room {{ sc.room }} · {{ sc.teacher }}</div>
                                                 </div>
-                                            {% endfor %}
+                                            </div>
+                                            <span class="status-pill {{ 'online' if sc.status == 'Ongoing' else ('neutral' if sc.status == 'Completed' else 'upcoming') }}">{{ sc.status }}</span>
                                         </div>
+                                        {% endfor %}
                                     {% else %}
-                                        <div class="alert alert-info mb-0">
-                                            <i class="bi bi-info-circle me-2"></i>No classes scheduled for today.
-                                        </div>
+                                        <div class="text-center py-4 text-muted small">No scheduled classes today.</div>
                                     {% endif %}
                                 </div>
                             </div>
                         </div>
-                        <div class="col-md-6 mb-4">
-                            <div class="card h-100">
-                                <div class="card-header bg-white">
-                                    <h5 class="mb-0"><i class="bi bi-calendar-plus me-2"></i>Tomorrow's Classes <span class="badge bg-success ms-2">{{ tomorrow }}</span></h5>
+
+                        <div class="col-lg-6">
+                            <div class="fyp-panel">
+                                <div class="panel-header">
+                                    <h5 class="panel-title"><i class="bi bi-activity text-success"></i>Recent Activity</h5>
                                 </div>
-                                <div class="card-body">
-                                    {% if tomorrow_schedules %}
-                                        <div class="list-group list-group-flush">
-                                            {% for schedule in tomorrow_schedules %}
-                                                <div class="list-group-item px-0">
-                                                    <div class="d-flex w-100 justify-content-between">
-                                                        <h6 class="mb-1">{{ schedule.subject }}</h6>
-                                                        <small class="text-success fw-bold">{{ schedule.time }}</small>
-                                                    </div>
-                                                    <p class="mb-1"><i class="bi bi-geo-alt me-1"></i>Room: {{ schedule.room }}</p>
-                                                    <small class="text-muted"><i class="bi bi-person me-1"></i>{{ schedule.teacher }}</small>
+                                <div class="panel-body">
+                                    {% if recent_activity %}
+                                        {% for act in recent_activity[:5] %}
+                                        <div class="list-row">
+                                            <div class="left">
+                                                <span class="avatar-initials"><i class="bi {{ act.icon }}"></i></span>
+                                                <div class="text-truncate">
+                                                    <div class="name text-truncate">{{ act.title }}</div>
+                                                    <div class="meta text-truncate">{{ act.details or act.message }}</div>
                                                 </div>
-                                            {% endfor %}
+                                            </div>
+                                            <span class="meta">{{ act.timestamp.strftime('%d %b') if act.timestamp else '' }}</span>
                                         </div>
+                                        {% endfor %}
                                     {% else %}
-                                        <div class="alert alert-info mb-0">
-                                            <i class="bi bi-info-circle me-2"></i>No classes scheduled for tomorrow.
-                                        </div>
+                                        <div class="text-center py-4 text-muted small">No recent project activity yet.</div>
                                     {% endif %}
                                 </div>
                             </div>
                         </div>
-                    </div>
-                    <div class="text-end">
-                        <a href="{{ url_for('student_schedule') }}" class="btn btn-primary">
-                            <i class="bi bi-calendar-week me-2"></i>View Full Schedule
-                        </a>
                     </div>
                 </div>
 
-                <!-- My Project Section -->
+                <!-- SECTION 2: MY PROJECT -->
                 <div id="my-project" class="content-section">
-                    <h2 class="mb-4">My FYP Project</h2>
+                    <div class="section-header-bar">
+                        <div>
+                            <h2>My Project Workspace</h2>
+                            <p>Project details, team members, supervisor contact, and recent downloadable files</p>
+                        </div>
+                        <button type="button" class="btn btn-role btn-sm section-link" data-section="submissions">
+                            <i class="bi bi-cloud-arrow-up me-1"></i>Upload Deliverable
+                        </button>
+                    </div>
+
                     {% if student_group %}
-                        <div class="row g-4 mb-4">
-                            <div class="col-xl-8">
-                                <div class="project-summary-card mb-4">
-                                    <div class="card-body">
-                                        <div class="d-flex align-items-start justify-content-between mb-4 flex-wrap gap-3">
+                    <div class="row g-3">
+                        <div class="col-lg-8">
+                            <div class="card mb-3">
+                                <div class="card-body">
+                                    <span class="badge bg-primary-subtle text-primary mb-2">{{ student_group.group_id }}</span>
+                                    <h4 class="fw-bold">{{ student_group.project_title }}</h4>
+                                    <p class="text-muted">{{ project_description or 'Project description will appear once finalized or proposal is approved.' }}</p>
+                                    <div class="mt-3">
+                                        <div class="d-flex justify-content-between small mb-1">
+                                            <span class="fw-semibold">Completion Progress</span>
+                                            <span class="fw-bold text-primary">{{ project_progress }}%</span>
+                                        </div>
+                                        <div class="progress" style="height:10px;border-radius:999px;">
+                                            <div class="progress-bar bg-primary" style="width:{{ project_progress }}%;"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="card">
+                                <div class="card-header d-flex justify-content-between align-items-center">
+                                    <h5 class="mb-0"><i class="bi bi-file-earmark-text me-2 text-primary"></i>Recent Documents</h5>
+                                    <a href="#" class="kpi-link section-link" data-section="submissions">View All Submissions</a>
+                                </div>
+                                <div class="card-body">
+                                    {% if project_documents %}
+                                        {% for doc in project_documents %}
+                                        <div class="list-row">
+                                            <div class="left">
+                                                <span class="avatar-initials"><i class="bi bi-file-earmark-arrow-down"></i></span>
+                                                <div>
+                                                    <div class="name">{{ doc.title }}</div>
+                                                    <div class="meta">{{ doc.submission_type }} · {{ doc.file_size_display }} · {{ doc.status }}</div>
+                                                </div>
+                                            </div>
+                                            <a href="{{ url_for('download_submission', submission_id=doc.id) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-download me-1"></i>Download</a>
+                                        </div>
+                                        {% endfor %}
+                                    {% else %}
+                                        <div class="text-center py-4 text-muted small">No documents uploaded yet.</div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-lg-4">
+                            <div class="card mb-3">
+                                <div class="card-header"><h5 class="mb-0"><i class="bi bi-person-badge me-2 text-primary"></i>Supervisor</h5></div>
+                                <div class="card-body">
+                                    {% if supervisor %}
+                                    <div class="d-flex align-items-center gap-3">
+                                        <span class="avatar-initials lg">{{ ((supervisor.first_name or 'S')[:1] ~ (supervisor.last_name or '')[:1])|upper }}</span>
+                                        <div>
+                                            <div class="fw-bold">{{ supervisor.first_name }} {{ supervisor.last_name }}</div>
+                                            <div class="small text-muted">{{ supervisor.email }}</div>
+                                            {% if supervisor.department %}<div class="small text-primary">{{ supervisor.department }}</div>{% endif %}
+                                        </div>
+                                    </div>
+                                    {% else %}
+                                    <p class="text-muted small mb-0">No supervisor assigned yet.</p>
+                                    {% endif %}
+                                </div>
+                            </div>
+
+                            <div class="card">
+                                <div class="card-header"><h5 class="mb-0"><i class="bi bi-people me-2 text-primary"></i>Team Members</h5></div>
+                                <div class="card-body">
+                                    {% for m in group_members %}
+                                    <div class="list-row">
+                                        <div class="left">
+                                            <span class="avatar-initials">{{ ((m.user.first_name or 'M')[:1] ~ (m.user.last_name or '')[:1])|upper }}</span>
                                             <div>
-                                                <h5 class="mb-1"><i class="bi bi-kanban me-2"></i>{{ student_group.project_title }}</h5>
-                                                <p class="text-muted mb-0">{{ project_description or 'No project description available yet.' }}</p>
-                                            </div>
-                                            <div class="text-end">
-                                                <span class="badge bg-primary">Group {{ student_group.group_id }}</span>
+                                                <div class="name">{{ m.user.first_name }} {{ m.user.last_name }}</div>
+                                                <div class="meta">{{ m.user.email }}</div>
                                             </div>
                                         </div>
-
-                                        <div class="row align-items-center gy-3">
-                                            <div class="col-md-5">
-                                                <div class="dashboard-progress-ring mb-3">
-                                                    <span>{{ project_progress }}%</span>
-                                                </div>
-                                                <p class="text-center text-muted mb-0">Completion progress</p>
-                                            </div>
-                                            <div class="col-md-7">
-                                                <div class="project-metric">
-                                                    <h6>Supervisor</h6>
-                                                    <span>{{ supervisor.first_name if supervisor else 'TBD' }} {{ supervisor.last_name if supervisor else '' }}</span>
-                                                </div>
-                                                <div class="project-metric">
-                                                    <h6>Started On</h6>
-                                                    <span>{{ project_started_on or 'N/A' }}</span>
-                                                </div>
-                                                <div class="project-metric">
-                                                    <h6>Team Members</h6>
-                                                    <span>{{ group_members|length }}</span>
-                                                </div>
-                                            </div>
-                                        </div>
+                                        {% if m.is_leader %}<span class="badge bg-warning text-dark">Leader</span>{% endif %}
                                     </div>
-                                </div>
-
-                                <div class="row g-4">
-                                    <div class="col-md-6">
-                                        <div class="project-summary-card">
-                                            <div class="card-body">
-                                                <h6 class="mb-3">Project Milestones</h6>
-                                                {% if project_milestones %}
-                                                    {% for milestone in project_milestones[:4] %}
-                                                        <div class="timeline-step {% if milestone.status in ['Completed', 'Approved'] %}completed{% endif %}">
-                                                            <div class="step-title">{{ milestone.title }}</div>
-                                                            <div class="step-meta">Due {{ milestone.due_date.strftime('%d %b %Y') if milestone.due_date else 'TBD' }} · {{ milestone.status }}</div>
-                                                        </div>
-                                                    {% endfor %}
-                                                {% else %}
-                                                    <p class="text-muted mb-0">No milestones have been assigned yet.</p>
-                                                {% endif %}
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <div class="project-summary-card">
-                                            <div class="card-body">
-                                                <h6 class="mb-3">Team Members</h6>
-                                                {% if group_members %}
-                                                    {% for member in group_members %}
-                                                        <div class="member-pill">
-                                                            <i class="bi bi-person-circle"></i>
-                                                            {{ member.user.first_name }} {{ member.user.last_name }}
-                                                            {% if member.is_leader %}
-                                                                <span class="badge bg-info text-dark ms-2">Leader</span>
-                                                            {% endif %}
-                                                        </div>
-                                                    {% endfor %}
-                                                {% else %}
-                                                    <p class="text-muted mb-0">No members have been added yet.</p>
-                                                {% endif %}
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="col-xl-4">
-                                <div class="document-card mb-4">
-                                    <div class="card-body">
-                                        <div class="d-flex align-items-center justify-content-between mb-3">
-                                            <h6 class="mb-0">Quick Submission</h6>
-                                            <span class="badge bg-success">Ready</span>
-                                        </div>
-                                        <p class="text-muted">Upload your latest draft or final deliverable directly from the dashboard.</p>
-                                        <div class="border rounded-3 p-3 mb-3 text-center" style="background: #f8f9fa;">
-                                            <i class="bi bi-cloud-upload fs-2 text-primary"></i>
-                                            <p class="mb-0 mt-2">Drag and drop files or click to browse</p>
-                                        </div>
-                                        <a href="#" class="btn btn-outline-primary w-100">
-                                            <i class="bi bi-folder2-open me-2"></i>View Submission History
-                                        </a>
-                                    </div>
-                                </div>
-
-                                <div class="remark-card mb-4">
-                                    <div class="card-body">
-                                        <div class="d-flex align-items-center justify-content-between mb-3">
-                                            <h6 class="mb-0">Latest Remark</h6>
-                                            <span class="badge bg-secondary">Feedback</span>
-                                        </div>
-                                        {% if latest_remark %}
-                                            <p class="mb-2"><strong>{{ latest_remark.teacher.first_name if latest_remark.teacher else 'Supervisor' }}</strong> · {{ latest_remark.timestamp.strftime('%d %b %Y') }}</p>
-                                            <p class="text-muted">{{ latest_remark.content }}</p>
-                                        {% else %}
-                                            <p class="text-muted mb-0">No new remarks yet.</p>
-                                        {% endif %}
-                                    </div>
-                                </div>
-
-                                <div class="document-card">
-                                    <div class="card-body">
-                                        <div class="d-flex align-items-center justify-content-between mb-3">
-                                            <h6 class="mb-0">Recent Documents</h6>
-                                            <span class="badge bg-warning text-dark">{{ project_documents|length }}</span>
-                                        </div>
-                                        {% if project_documents %}
-                                            <ul class="list-group list-group-flush">
-                                                {% for doc in project_documents %}
-                                                    <li class="list-group-item d-flex justify-content-between align-items-center px-0 py-2 border-0">
-                                                        <div>
-                                                            <strong>{{ doc.title }}</strong>
-                                                            <div class="text-muted small">{{ doc.submission_type }} · {{ doc.file_size_display }}</div>
-                                                        </div>
-                                                        <i class="bi bi-file-earmark-arrow-up fs-5 text-primary"></i>
-                                                    </li>
-                                                {% endfor %}
-                                            </ul>
-                                        {% else %}
-                                            <p class="text-muted mb-0">No recent uploads yet.</p>
-                                        {% endif %}
-                                    </div>
+                                    {% endfor %}
                                 </div>
                             </div>
                         </div>
+                    </div>
                     {% else %}
-                        <div class="alert alert-warning">
-                            <i class="bi bi-exclamation-triangle me-2"></i>You are not assigned to any project group yet.
-                        </div>
+                    <div class="card p-5 text-center text-muted">
+                        <i class="bi bi-people fs-1 d-block mb-2"></i>
+                        <h5>Not Assigned to an FYP Group Yet</h5>
+                        <p class="mb-0">Your Department Coordinator will assign you to a group and supervisor soon.</p>
+                    </div>
                     {% endif %}
                 </div>
 
-                <!-- Project Proposal Section (Only for Group Leaders) -->
-                {% if is_group_leader %}
+                <!-- SECTION 3: PROJECT PROPOSALS (Leader submits; all group members view status) -->
+                {% if student_group %}
                 <div id="project-proposal" class="content-section">
-                    <h2 class="mb-4">Project Proposal</h2>
-                    
-                    <div class="card mb-4">
-                        <div class="card-header bg-white">
-                            <h5 class="mb-0"><i class="bi bi-file-earmark-plus me-2"></i>Submit Project Proposal</h5>
+                    <div class="section-header-bar">
+                        <div>
+                            <h2>Project Proposals</h2>
+                            <p>{{ 'Submit your FYP proposal to your Department Coordinator and track approval status' if is_group_leader else 'View your group’s submitted project proposals and coordinator feedback' }}</p>
                         </div>
+                    </div>
+
+                    {% if is_group_leader %}
+                    <div class="card mb-4">
+                        <div class="card-header"><h5 class="mb-0"><i class="bi bi-lightbulb me-2 text-primary"></i>Submit New Proposal</h5></div>
                         <div class="card-body">
-                            <form id="proposalForm" enctype="multipart/form-data" method="POST" action="{{ url_for('submit_project_proposal') }}">
+                            <form action="{{ url_for('submit_project_proposal') }}" method="POST" enctype="multipart/form-data">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <div class="mb-3">
-                                    <label for="proposalTitle" class="form-label">Proposal Title *</label>
-                                    <input type="text" class="form-control" id="proposalTitle" name="title" placeholder="Enter project proposal title" required>
-                                </div>
-                                
-                                <div class="mb-3">
-                                    <label for="proposalDescription" class="form-label">Project Description *</label>
-                                    <textarea class="form-control" id="proposalDescription" name="description" rows="5" placeholder="Describe your project proposal in detail..." required></textarea>
-                                </div>
-                                
-                                <div class="mb-3">
-                                    <label for="proposalMajor" class="form-label">Major/Category *</label>
-                                    <select class="form-select" id="proposalMajor" name="major" required>
-                                        <option value="">Select a category...</option>
-                                        <option value="AI/ML">AI/ML</option>
-                                        <option value="Cyber Security">Cyber Security</option>
-                                        <option value="Blockchain">Blockchain</option>
-                                        <option value="Web Development">Web Development</option>
-                                        <option value="Mobile Development">Mobile Development</option>
-                                        <option value="IoT">IoT</option>
-                                        <option value="Cloud Computing">Cloud Computing</option>
-                                        <option value="Data Science">Data Science</option>
-                                        <option value="Other">Other</option>
-                                    </select>
-                                </div>
-                                
-                                <div class="mb-3">
-                                    <label for="proposalFile" class="form-label">Attach Project Document (Optional)</label>
-                                    <input type="file" class="form-control" id="proposalFile" name="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.zip,.txt">
-                                    <small class="text-muted">Allowed formats: PDF, DOC, DOCX, PPT, PPTX, ZIP, TXT (Max 16MB)</small>
-                                </div>
-                                
-                                <div class="d-grid gap-2">
-                                    <button type="submit" class="btn btn-primary">
-                                        <i class="bi bi-send me-2"></i>Submit Proposal for Approval
-                                    </button>
+                                <div class="row g-3">
+                                    <div class="col-md-7">
+                                        <label class="form-label">Project Title <span class="text-danger">*</span></label>
+                                        <input type="text" class="form-control" name="title" required placeholder="e.g. AI-Assisted Clinical Triage System">
+                                    </div>
+                                    <div class="col-md-5">
+                                        <label class="form-label">Domain / Major <span class="text-danger">*</span></label>
+                                        <select class="form-select" name="major" required>
+                                            <option value="">Select domain</option>
+                                            <option value="AI/ML">AI / Machine Learning</option>
+                                            <option value="Cyber Security">Cyber Security</option>
+                                            <option value="Web Development">Web Development</option>
+                                            <option value="Mobile App Development">Mobile App Development</option>
+                                            <option value="Data Science">Data Science</option>
+                                            <option value="Blockchain">Blockchain</option>
+                                            <option value="IoT / Embedded">IoT / Embedded Systems</option>
+                                            <option value="Other">Other</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-12">
+                                        <label class="form-label">Proposal Abstract / Description <span class="text-danger">*</span></label>
+                                        <textarea class="form-control" name="description" rows="4" required placeholder="Problem statement, methodology, and expected outcomes..."></textarea>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label">Proposal Document (PDF/DOCX, optional)</label>
+                                        <input type="file" class="form-control" name="file">
+                                    </div>
+                                    <div class="col-12">
+                                        <button type="submit" class="btn btn-role"><i class="bi bi-send me-1"></i>Submit Proposal</button>
+                                    </div>
                                 </div>
                             </form>
                         </div>
                     </div>
+                    {% endif %}
 
-                    <!-- Existing Proposals -->
                     <div class="card">
-                        <div class="card-header bg-white">
-                            <h5 class="mb-0"><i class="bi bi-list-check me-2"></i>Your Proposals</h5>
-                        </div>
+                        <div class="card-header"><h5 class="mb-0"><i class="bi bi-clock-history me-2 text-primary"></i>Group Proposal History ({{ group_proposals|length }})</h5></div>
                         <div class="card-body">
-                            <div id="proposalsContainer">
-                                <p class="text-muted"><i class="bi bi-hourglass me-2"></i>Loading proposals...</p>
-                            </div>
+                            {% if group_proposals %}
+                                {% for p in group_proposals %}
+                                <div class="p-3 rounded-3 border bg-light mb-3">
+                                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                                        <div>
+                                            <h6 class="fw-bold mb-1">{{ p.title }}</h6>
+                                            <span class="badge bg-primary-subtle text-primary">{{ p.major }}</span>
+                                            <small class="text-muted ms-2">{{ p.created_at.strftime('%d %b %Y, %H:%M') if p.created_at else '' }}</small>
+                                        </div>
+                                        <span class="badge {{ 'bg-success' if p.status == 'Approved' else ('bg-danger' if p.status == 'Rejected' else 'bg-warning text-dark') }}">{{ p.status }}</span>
+                                    </div>
+                                    <p class="small text-secondary mb-2" style="white-space:pre-line;">{{ p.description }}</p>
+                                    {% if p.feedback %}
+                                    <div class="p-2 rounded bg-white border small mb-2"><strong>Coordinator Feedback:</strong> {{ p.feedback }}</div>
+                                    {% endif %}
+                                    {% if p.file_attachment %}
+                                    <a href="{{ url_for('download_proposal_file', proposal_id=p.id) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-download me-1"></i>Download Attachment</a>
+                                    {% endif %}
+                                </div>
+                                {% endfor %}
+                            {% else %}
+                                <div class="text-center py-4 text-muted small">No project proposals submitted by your group yet.</div>
+                            {% endif %}
                         </div>
                     </div>
                 </div>
                 {% endif %}
 
-                <!-- Feedback Section -->
-                <div id="feedback" class="content-section">
-                    <h2 class="mb-4">Supervisor Remarks</h2>
-
-                    <div class="row g-3 mb-4">
-                        <div class="col-sm-6 col-xl-3">
-                            <div class="card remarks-summary-card h-100">
-                                <div class="card-body d-flex align-items-start gap-3">
-                                    <div class="metric-icon bg-primary bg-opacity-10 text-primary">
-                                        <i class="bi bi-chat-left-text"></i>
-                                    </div>
-                                    <div>
-                                        <h3 class="mb-1">{{ total_remarks }}</h3>
-                                        <p class="text-muted mb-0">Total Remarks</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-sm-6 col-xl-3">
-                            <div class="card remarks-summary-card h-100">
-                                <div class="card-body d-flex align-items-start gap-3">
-                                    <div class="metric-icon bg-success bg-opacity-10 text-success">
-                                        <i class="bi bi-hand-thumbs-up"></i>
-                                    </div>
-                                    <div>
-                                        <h3 class="mb-1">{{ positive_remarks_count }}</h3>
-                                        <p class="text-muted mb-0">Positive Remarks</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-sm-6 col-xl-3">
-                            <div class="card remarks-summary-card h-100">
-                                <div class="card-body d-flex align-items-start gap-3">
-                                    <div class="metric-icon bg-warning bg-opacity-10 text-warning">
-                                        <i class="bi bi-pencil-square"></i>
-                                    </div>
-                                    <div>
-                                        <h3 class="mb-1">{{ suggestion_remarks_count }}</h3>
-                                        <p class="text-muted mb-0">Suggestions</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-sm-6 col-xl-3">
-                            <div class="card remarks-summary-card h-100">
-                                <div class="card-body d-flex align-items-start gap-3">
-                                    <div class="metric-icon bg-info bg-opacity-10 text-info">
-                                        <i class="bi bi-file-earmark-text"></i>
-                                    </div>
-                                    <div>
-                                        <h3 class="mb-1">{{ submission_remarks_count }}</h3>
-                                        <p class="text-muted mb-0">Remarks on Submissions</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="card mb-4 remark-list-search">
-                        <div class="card-body">
-                            <div class="row g-3 align-items-center">
-                                <div class="col-md-4">
-                                    <label for="remarkFilter" class="form-label small mb-1">Filter Remarks</label>
-                                    <select id="remarkFilter" class="form-select">
-                                        <option value="All">All Remarks</option>
-                                        <option value="Positive">Positive</option>
-                                        <option value="Suggestion">Suggestions</option>
-                                        <option value="Submission">Submission Remarks</option>
-                                    </select>
-                                </div>
-                                <div class="col-md-8">
-                                    <label class="form-label small mb-1 d-none d-md-block">Search</label>
-                                    <div class="input-group">
-                                        <span class="input-group-text bg-white border-end-0"><i class="bi bi-search"></i></span>
-                                        <input id="remarkSearch" type="search" class="form-control border-start-0" placeholder="Search remarks...">
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    {% if student_remarks %}
-                        <div class="card">
-                            <div class="card-body p-0">
-                                <ul class="list-group list-group-flush">
-                                    {% for remark in student_remarks %}
-                                        <li class="list-group-item remark-item px-3 py-4" data-remark-type="{{ 'Submission' if remark.is_submission_remark else remark.remark_type }}" data-search-text="{{ remark.search_text|e }}">
-                                            <div class="d-flex align-items-start gap-3">
-                                                <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center" style="width:42px; height:42px; font-weight:700;">
-                                                    {{ remark.teacher_name[:1] }}
-                                                </div>
-                                                <div class="flex-grow-1">
-                                                    <div class="d-flex flex-column flex-md-row justify-content-between gap-2 align-items-start">
-                                                        <div>
-                                                            <h6 class="mb-1">{{ remark.teacher_name }}</h6>
-                                                            <span class="badge bg-{{ remark.badge_class }} text-uppercase small remark-info-badge">{{ remark.badge_label }}</span>
-                                                        </div>
-                                                        <small class="text-muted">{{ remark.timestamp.strftime('%d %b %Y, %I:%M %p') }}</small>
-                                                    </div>
-                                                    <p class="mb-3 text-muted">{{ remark.content }}</p>
-                                                    <div class="d-flex flex-wrap gap-2 align-items-center">
-                                                        <span class="badge bg-light text-dark">{{ remark.remarks_to }}</span>
-                                                        {% if remark.is_submission_remark %}
-                                                            <a href="#" class="btn btn-sm btn-outline-primary">View Submission</a>
-                                                        {% endif %}
-                                                        <button class="btn btn-sm btn-outline-secondary reply-btn" data-remark-id="{{ remark.id }}">
-                                                            <i class="bi bi-reply me-1"></i>Reply
-                                                        </button>
-                                                    </div>
-                                                    
-                                                    <!-- Responses Section -->
-                                                    {% if remark.responses %}
-                                                        <div class="responses-section mt-3">
-                                                            <h6 class="text-muted small mb-2">Responses:</h6>
-                                                            {% for response in remark.responses %}
-                                                                <div class="response-item ms-4 mb-2 p-2 bg-light rounded">
-                                                                    <div class="d-flex justify-content-between align-items-start">
-                                                                        <small class="fw-bold">{{ response.student_name }}</small>
-                                                                        <small class="text-muted">{{ response.timestamp.strftime('%d %b %Y, %I:%M %p') }}</small>
-                                                                    </div>
-                                                                    <p class="mb-0 small">{{ response.content }}</p>
-                                                                </div>
-                                                            {% endfor %}
-                                                        </div>
-                                                    {% endif %}
-                                                    
-                                                    <!-- Reply Form (hidden by default) -->
-                                                    <div class="reply-form mt-3 d-none" id="reply-form-{{ remark.id }}">
-                                                        <form action="{{ url_for('add_remark_response') }}" method="POST">
-                                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                                            <input type="hidden" name="remark_id" value="{{ remark.id }}">
-                                                            <div class="mb-2">
-                                                                <textarea class="form-control form-control-sm" name="content" rows="2" placeholder="Write your response..." required></textarea>
-                                                            </div>
-                                                            <div class="d-flex gap-2">
-                                                                <button type="submit" class="btn btn-primary btn-sm">
-                                                                    <i class="bi bi-send me-1"></i>Send Response
-                                                                </button>
-                                                                <button type="button" class="btn btn-outline-secondary btn-sm cancel-reply" data-remark-id="{{ remark.id }}">
-                                                                    Cancel
-                                                                </button>
-                                                            </div>
-                                                        </form>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </li>
-                                    {% endfor %}
-                                </ul>
-                            </div>
-                        </div>
-                    {% else %}
-                        <div class="text-center py-5 text-muted">
-                            <i class="bi bi-chat-square-text fs-1"></i>
-                            <p class="mt-3 mb-1">No remarks received yet.</p>
-                            <p class="small">Your supervisor's remarks will appear here when available.</p>
-                        </div>
-                    {% endif %}
-                </div>
-
-                <!-- Submissions Section -->
-                <div id="submissions" class="content-section">
-                    <h2 class="mb-4">Submit Your Work</h2>
-
-                    {% if student_group %}
-                    <div class="row g-4 mb-4">
-                        <div class="col-xl-8">
-                            <div class="submission-card">
-                                <div class="card-body">
-                                    <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-3">
-                                        <div>
-                                            <h5 class="mb-1"><i class="bi bi-cloud-arrow-up me-2"></i>Upload New Submission</h5>
-                                            <p class="text-muted mb-0">Submit your work, choose a type, and provide a short description before uploading.</p>
-                                        </div>
-                                        <span class="badge bg-primary">Only student role</span>
-                                    </div>
-
-                                    <form action="{{ url_for('student_submit_work') }}" method="POST" enctype="multipart/form-data">
-                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                        <div class="row g-3">
-                                            <div class="col-md-6">
-                                                <label for="submission_title" class="form-label">Title <span class="text-danger">*</span></label>
-                                                <input type="text" class="form-control" id="submission_title" name="submission_title" required placeholder="e.g., Progress Report - Week 5">
-                                            </div>
-                                            <div class="col-md-6">
-                                                <label for="submission_type" class="form-label">Submission Type <span class="text-danger">*</span></label>
-                                                <select class="form-select" id="submission_type" name="submission_type" required>
-                                                    <option value="">Select submission type</option>
-                                                    <option value="General">General</option>
-                                                    <option value="Proposal">Proposal</option>
-                                                    <option value="Progress Report">Progress Report</option>
-                                                    <option value="Final Report">Final Report</option>
-                                                    <option value="Code">Code / Source Files</option>
-                                                    <option value="Presentation">Presentation</option>
-                                                    <option value="Documentation">Documentation</option>
-                                                </select>
-                                            </div>
-                                        </div>
-
-                                        <div class="mb-3 mt-3">
-                                            <label for="submission_description" class="form-label">Description (Optional)</label>
-                                            <textarea class="form-control" id="submission_description" name="submission_description" rows="3" placeholder="Brief description of what you're submitting..."></textarea>
-                                        </div>
-
-                                        <div class="upload-dropzone" id="submissionDropzone">
-                                            <div>
-                                                <i class="bi bi-cloud-upload"></i>
-                                                <div class="dropzone-text mt-3">Drag & drop your file here<br>or</div>
-                                                <button type="button" class="btn btn-primary btn-sm dropzone-button" id="chooseFileButton">Choose File</button>
-                                                <div class="small text-muted mt-2">Accepted formats: PDF, DOC, DOCX, PPT, PPTX, XLS, XLSX, TXT, ZIP, RAR, PNG, JPG. Max size: 16 MB.</div>
-                                            </div>
-                                            <input type="file" class="form-control d-none" id="submission_file" name="submission_file" required accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.zip,.rar,.png,.jpg,.jpeg">
-                                        </div>
-
-                                        <div class="mt-3 d-flex flex-column flex-md-row align-items-start gap-3">
-                                            <button type="submit" class="btn btn-primary px-4">
-                                                <i class="bi bi-send me-2"></i>Submit
-                                            </button>
-                                            <div class="text-muted small">Ensure your file follows the required format and is ready for review.</div>
-                                        </div>
-                                    </form>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="col-xl-4">
-                            <div class="card submission-guidelines h-100">
-                                <div class="card-body">
-                                    <h6 class="mb-3"><i class="bi bi-info-circle me-2"></i>Submission Guidelines</h6>
-                                    <ul class="list-group list-group-flush">
-                                        <li class="list-group-item"><i class="bi bi-check-circle-fill text-primary me-2"></i>Ensure your file follows the required format.</li>
-                                        <li class="list-group-item"><i class="bi bi-check-circle-fill text-primary me-2"></i>File size must not exceed 16 MB.</li>
-                                        <li class="list-group-item"><i class="bi bi-check-circle-fill text-primary me-2"></i>Add a meaningful title and description.</li>
-                                        <li class="list-group-item"><i class="bi bi-check-circle-fill text-primary me-2"></i>Make sure your work is original.</li>
-                                    </ul>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="submission-card">
-                        <div class="card-body">
-                            <div class="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3 mb-4 submission-filter-bar p-3">
-                                <div class="d-flex flex-column flex-sm-row gap-2 align-items-stretch align-items-sm-center w-100">
-                                    <div class="w-100 w-md-auto">
-                                        <label class="form-label small mb-1">All Types</label>
-                                        <select class="form-select" id="submissionTypeFilter">
-                                            <option value="All">All Types</option>
-                                            <option value="General">General</option>
-                                            <option value="Proposal">Proposal</option>
-                                            <option value="Progress Report">Progress Report</option>
-                                            <option value="Final Report">Final Report</option>
-                                            <option value="Code">Code</option>
-                                            <option value="Presentation">Presentation</option>
-                                            <option value="Documentation">Documentation</option>
-                                        </select>
-                                    </div>
-                                    <div class="w-100 w-md-auto">
-                                        <label class="form-label small mb-1">Sort</label>
-                                        <select class="form-select" id="submissionSortFilter">
-                                            <option value="newest">Latest First</option>
-                                            <option value="oldest">Oldest First</option>
-                                            <option value="status">Status</option>
-                                        </select>
-                                    </div>
-                                </div>
-                                <div class="ms-auto">
-                                    <span class="text-muted small">Showing {{ submissions|length }} submission{{ 's' if submissions|length != 1 else '' }}</span>
-                                </div>
-                            </div>
-
-                            {% if submissions %}
-                            <div class="submission-table-wrapper">
-                                <table class="table table-hover align-middle mb-0">
-                                    <thead class="table-light">
-                                        <tr>
-                                            <th>Title</th>
-                                            <th>Type</th>
-                                            <th>File</th>
-                                            <th>Submitted On</th>
-                                            <th>Status</th>
-                                            <th class="text-center">Action</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="submissionTableBody">
-                                        {% for sub in submissions %}
-                                        <tr data-type="{{ sub.submission_type }}" data-status="{{ sub.status }}">
-                                            <td>
-                                                <strong>{{ sub.title }}</strong>
-                                                {% if sub.description %}
-                                                <br><small class="text-muted">{{ sub.description[:60] }}{{ '...' if sub.description|length > 60 else '' }}</small>
-                                                {% endif %}
-                                            </td>
-                                            <td><span class="badge bg-info">{{ sub.submission_type }}</span></td>
-                                            <td>
-                                                <i class="bi {% if sub.file_type == 'pdf' %}bi-file-earmark-pdf text-danger{% elif sub.file_type in ['doc', 'docx'] %}bi-file-earmark-word text-primary{% elif sub.file_type in ['ppt', 'pptx'] %}bi-file-earmark-ppt text-warning{% elif sub.file_type in ['zip', 'rar'] %}bi-file-earmark-zip text-secondary{% elif sub.file_type in ['png', 'jpg', 'jpeg'] %}bi-file-earmark-image text-success{% else %}bi-file-earmark text-muted{% endif %} me-1"></i>
-                                                {{ sub.original_filename }}
-                                            </td>
-                                            <td>{{ sub.created_at.strftime('%d %b %Y') }}</td>
-                                            <td>
-                                                <span class="badge submission-status-pill {% if sub.status == 'Approved' %}bg-success{% elif sub.status == 'Reviewed' %}bg-info{% elif sub.status == 'Rejected' %}bg-danger{% elif sub.status == 'Submitted' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
-                                                    {{ sub.status }}
-                                                </span>
-                                            </td>
-                                            <td class="text-center">
-                                                <a href="{{ url_for('download_submission', submission_id=sub.id) }}" class="btn btn-sm btn-outline-primary" title="View">
-                                                    <i class="bi bi-eye"></i>
-                                                </a>
-                                            </td>
-                                        </tr>
-                                        {% endfor %}
-                                    </tbody>
-                                </table>
-                            </div>
-                            {% else %}
-                            <div class="text-center py-5 text-muted">
-                                <i class="bi bi-folder2-open" style="font-size: 3rem;"></i>
-                                <p class="mt-3 mb-1">No submissions found.</p>
-                                <p class="small">Use the upload form above to submit your first file.</p>
-                            </div>
-                            {% endif %}
-                        </div>
-                    </div>
-                    {% else %}
-                    <div class="alert alert-warning">
-                        <i class="bi bi-exclamation-triangle me-2"></i>You need to be assigned to a group before you can submit work.
-                    </div>
-                    {% endif %}
-                </div>
-
-                <!-- Assigned Work Section -->
+                <!-- SECTION 4: ASSIGNED TASKS -->
                 <div id="assigned-work" class="content-section">
-                    <h2 class="mb-4">Assigned Work</h2>
-
-                    {% if assigned_works %}
-                    <div class="row g-3 mb-4">
-                        <div class="col-sm-6 col-xl-3">
-                            <div class="card assigned-summary-card h-100">
-                                <div class="card-body">
-                                    <div class="d-flex align-items-center justify-content-between mb-3">
-                                        <div>
-                                            <h6 class="mb-2 text-uppercase text-muted">Total Tasks</h6>
-                                            <h3 class="mb-0">{{ assigned_work_total }}</h3>
-                                        </div>
-                                        <div class="task-icon bg-primary bg-opacity-10 text-primary">
-                                            <i class="bi bi-list-task"></i>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-sm-6 col-xl-3">
-                            <div class="card assigned-summary-card h-100">
-                                <div class="card-body">
-                                    <div class="d-flex align-items-center justify-content-between mb-3">
-                                        <div>
-                                            <h6 class="mb-2 text-uppercase text-muted">Pending</h6>
-                                            <h3 class="mb-0">{{ assigned_work_pending }}</h3>
-                                        </div>
-                                        <div class="task-icon bg-warning bg-opacity-10 text-warning">
-                                            <i class="bi bi-hourglass-split"></i>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-sm-6 col-xl-3">
-                            <div class="card assigned-summary-card h-100">
-                                <div class="card-body">
-                                    <div class="d-flex align-items-center justify-content-between mb-3">
-                                        <div>
-                                            <h6 class="mb-2 text-uppercase text-muted">Completed</h6>
-                                            <h3 class="mb-0">{{ assigned_work_completed }}</h3>
-                                        </div>
-                                        <div class="task-icon bg-success bg-opacity-10 text-success">
-                                            <i class="bi bi-check2-circle"></i>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="col-sm-6 col-xl-3">
-                            <div class="card assigned-summary-card h-100">
-                                <div class="card-body">
-                                    <div class="d-flex align-items-center justify-content-between mb-3">
-                                        <div>
-                                            <h6 class="mb-2 text-uppercase text-muted">Overdue</h6>
-                                            <h3 class="mb-0">{{ assigned_work_overdue }}</h3>
-                                        </div>
-                                        <div class="task-icon bg-danger bg-opacity-10 text-danger">
-                                            <i class="bi bi-exclamation-triangle"></i>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
+                    <div class="section-header-bar">
+                        <div>
+                            <h2>Assigned Tasks</h2>
+                            <p>Download supervisor instructions, update progress, and submit completed deliverables</p>
                         </div>
                     </div>
 
-                    <div class="card mb-4">
-                        <div class="card-body assigned-work-filter-bar">
-                            <div class="row g-3 align-items-end">
-                                <div class="col-lg-4">
-                                    <label class="form-label small mb-2">Filter by Status</label>
-                                    <select id="assignedStatusFilter" class="form-select">
-                                        <option value="All">All Statuses</option>
-                                        {% for status in assigned_work_statuses %}
-                                            <option value="{{ status }}">{{ status }}</option>
-                                        {% endfor %}
-                                    </select>
-                                </div>
-                                <div class="col-lg-4">
-                                    <label class="form-label small mb-2">Filter by Priority</label>
-                                    <select id="assignedPriorityFilter" class="form-select">
-                                        <option value="All">All Priorities</option>
-                                        {% for priority in assigned_work_priorities %}
-                                            <option value="{{ priority }}">{{ priority }}</option>
-                                        {% endfor %}
-                                    </select>
-                                </div>
-                                <div class="col-lg-4">
-                                    <label class="form-label small mb-2">Search tasks</label>
-                                    <div class="input-group">
-                                        <span class="input-group-text bg-white border-end-0"><i class="bi bi-search"></i></span>
-                                        <input id="assignedWorkSearch" type="search" class="form-control border-start-0" placeholder="Search by title, description or priority...">
-                                    </div>
-                                </div>
+                    <div class="card mb-3 p-3">
+                        <div class="row g-2">
+                            <div class="col-md-5"><input type="text" class="form-control" id="stWorkSearch" placeholder="Search tasks..."></div>
+                            <div class="col-md-3">
+                                <select class="form-select" id="stWorkStatus">
+                                    <option value="all">All Statuses</option>
+                                    <option value="Pending">Pending</option>
+                                    <option value="In Progress">In Progress</option>
+                                    <option value="Submitted">Submitted</option>
+                                    <option value="Completed">Completed</option>
+                                    <option value="Needs Revision">Needs Revision</option>
+                                    <option value="Overdue">Overdue</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <select class="form-select" id="stWorkPriority">
+                                    <option value="all">All Priorities</option>
+                                    <option value="Low">Low</option>
+                                    <option value="Medium">Medium</option>
+                                    <option value="High">High</option>
+                                    <option value="Urgent">Urgent</option>
+                                </select>
                             </div>
                         </div>
                     </div>
 
                     <div class="card">
                         <div class="card-body p-0">
-                            <div class="table-responsive assigned-work-table">
+                            <div class="table-responsive">
                                 <table class="table table-hover align-middle mb-0">
-                                    <thead class="table-light">
-                                        <tr>
-                                            <th>Task</th>
-                                            <th>Description</th>
-                                            <th>Due Date</th>
-                                            <th>Priority</th>
-                                            <th>Status</th>
-                                            <th class="text-end">Action</th>
-                                        </tr>
+                                    <thead>
+                                        <tr><th>Task</th><th>Due Date</th><th>Priority</th><th>Status</th><th class="text-end">Actions</th></tr>
                                     </thead>
                                     <tbody>
-                                        {% for work in assigned_works %}
-                                        <tr class="assigned-work-row" data-status="{{ work.status }}" data-priority="{{ work.priority }}" data-search-text="{{ (work.title ~ ' ' ~ (work.description or '') ~ ' ' ~ (work.work_type or '') ~ ' ' ~ (work.priority or ''))|lower }}">
+                                        {% for w in assigned_works %}
+                                        <tr class="st-work-row" data-status="{{ w.status }}" data-priority="{{ w.priority }}" data-search="{{ (w.title ~ ' ' ~ (w.description or ''))|lower }}">
                                             <td>
-                                                <div class="d-flex align-items-center gap-3">
-                                                    <span class="task-icon bg-light text-primary"><i class="bi bi-file-earmark-text"></i></span>
-                                                    <div>
-                                                        <div class="fw-semibold">{{ work.title }}</div>
-                                                        <small class="text-muted">{{ work.work_type or 'General task' }}</small>
-                                                    </div>
-                                                </div>
-                                            </td>
-                                            <td><span class="text-muted">{{ work.description or 'No description provided.' }}</span></td>
-                                            <td>
-                                                {% if work.due_date %}
-                                                <div>{{ work.due_date.strftime('%d %b %Y') }}</div>
-                                                <small class="text-muted">{{ work.due_label }}</small>
-                                                {% else %}
-                                                <span class="text-muted">No deadline</span>
+                                                <div class="fw-semibold">{{ w.title }}</div>
+                                                {% if w.description %}<small class="text-muted d-block">{{ w.description }}</small>{% endif %}
+                                                {% if w.supervisor_comment %}
+                                                <div class="mt-1 p-2 rounded bg-info-subtle small"><strong>Supervisor Comment:</strong> {{ w.supervisor_comment }}</div>
                                                 {% endif %}
                                             </td>
-                                            <td>
-                                                <span class="task-chip {% if work.priority == 'Urgent' %}urgent{% elif work.priority == 'High' %}high{% elif work.priority == 'Medium' %}medium{% else %}low{% endif %}">{{ work.priority or 'Normal' }}</span>
+                                            <td class="small">
+                                                {{ w.due_date.strftime('%d %b %Y') if w.due_date else 'No date' }}
+                                                {% if w.due_label %}<div class="text-muted">{{ w.due_label }}</div>{% endif %}
                                             </td>
-                                            <td>
-                                                <span class="status-pill badge {% if work.status == 'Completed' %}bg-success{% elif work.status == 'Submitted' %}bg-info{% elif work.status == 'In Progress' %}bg-primary{% elif work.status == 'Overdue' %}bg-danger{% elif work.status == 'Needs Revision' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">{{ work.status }}</span>
-                                            </td>
+                                            <td><span class="badge {{ 'bg-danger' if w.priority == 'Urgent' else ('bg-warning text-dark' if w.priority == 'High' else 'bg-secondary') }}">{{ w.priority }}</span></td>
+                                            <td><span class="badge {% if w.status == 'Completed' %}bg-success{% elif w.status == 'Submitted' %}bg-primary{% elif w.status in ['Overdue', 'Needs Revision'] %}bg-danger{% else %}bg-warning text-dark{% endif %}">{{ w.status }}</span></td>
                                             <td class="text-end">
-                                                <div class="d-flex justify-content-end flex-wrap gap-2">
-                                                    {% if work.status != 'Completed' and work.status != 'Submitted' %}
-                                                    {% if work.status != 'In Progress' %}
-                                                    <form method="POST" action="{{ url_for('student_update_work', work_id=work.id) }}">
+                                                <div class="d-inline-flex flex-wrap gap-1 justify-content-end">
+                                                    {% if w.file_attachment %}
+                                                    <a href="{{ url_for('download_assigned_work', work_id=w.id) }}" class="btn btn-sm btn-outline-secondary" title="Download Reference"><i class="bi bi-paperclip"></i></a>
+                                                    {% endif %}
+                                                    {% if w.status in ['Pending', 'Overdue', 'Needs Revision'] %}
+                                                    <form action="{{ url_for('student_update_work', work_id=w.id) }}" method="POST" class="d-inline">
                                                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                                        <input type="hidden" name="student_work_status" value="In Progress">
-                                                        <button type="submit" class="btn btn-sm btn-outline-primary">In Progress</button>
+                                                        <input type="hidden" name="status" value="In Progress">
+                                                        <button type="submit" class="btn btn-sm btn-outline-primary">Start</button>
                                                     </form>
                                                     {% endif %}
-                                                    <button type="button" class="btn btn-sm btn-primary submit-work-btn" data-bs-toggle="modal" data-bs-target="#submitWorkModal" data-id="{{ work.id }}" data-title="{{ work.title }}">Submit</button>
+                                                    {% if w.status not in ['Completed', 'Submitted'] %}
+                                                    <button type="button" class="btn btn-sm btn-role open-submit-work-btn" data-id="{{ w.id }}" data-title="{{ w.title }}">
+                                                        <i class="bi bi-upload me-1"></i>Submit
+                                                    </button>
+                                                    {% elif w.status == 'Submitted' %}
+                                                    <span class="badge bg-primary-subtle text-primary py-2">Awaiting Review</span>
                                                     {% else %}
-                                                    <button type="button" class="btn btn-sm btn-outline-secondary" disabled>Completed</button>
+                                                    <span class="badge bg-success-subtle text-success py-2">Approved</span>
                                                     {% endif %}
                                                 </div>
                                             </td>
                                         </tr>
+                                        {% else %}
+                                        <tr><td colspan="5" class="text-center py-5 text-muted">No tasks assigned yet.</td></tr>
                                         {% endfor %}
                                     </tbody>
                                 </table>
                             </div>
                         </div>
-                        <div class="card-footer bg-white border-top d-flex flex-column flex-md-row align-items-center justify-content-between gap-2">
-                            <div class="small text-muted">Showing {{ assigned_works|length }} assigned work item{{ 's' if assigned_works|length != 1 else '' }}.</div>
-                            <nav aria-label="Assigned work pagination">
-                                <ul class="pagination pagination-sm mb-0">
-                                    <li class="page-item disabled"><a class="page-link" href="#">Previous</a></li>
-                                    <li class="page-item active"><a class="page-link" href="#">1</a></li>
-                                    <li class="page-item"><a class="page-link" href="#">2</a></li>
-                                    <li class="page-item"><a class="page-link" href="#">3</a></li>
-                                    <li class="page-item"><a class="page-link" href="#">Next</a></li>
-                                </ul>
-                            </nav>
-                        </div>
                     </div>
-                    {% else %}
-                    <div class="text-center py-5 text-muted">
-                        <i class="bi bi-list-task" style="font-size: 3rem;"></i>
-                        <p class="mt-3">No work has been assigned to you yet.</p>
-                        <p class="small">Your supervisor will assign tasks here when needed.</p>
-                    </div>
-                    {% endif %}
                 </div>
 
-            <!-- Submit Work Modal -->
-                <div class="modal fade" id="submitWorkModal" tabindex="-1" aria-hidden="true">
-                    <div class="modal-dialog">
-                        <div class="modal-content">
-                            <form method="POST" id="submitWorkForm" enctype="multipart/form-data">
+                <!-- SECTION 5: SUBMISSIONS (Working dropzone, working filter/sort, supervisor feedback, Delete!) -->
+                <div id="submissions" class="content-section">
+                    <div class="section-header-bar">
+                        <div>
+                            <h2>Work Submissions</h2>
+                            <p>Upload reports, code archives, and presentations for supervisor review</p>
+                        </div>
+                    </div>
+
+                    {% if student_group %}
+                    <div class="card mb-4">
+                        <div class="card-header"><h5 class="mb-0"><i class="bi bi-cloud-arrow-up me-2 text-primary"></i>Upload Deliverable</h5></div>
+                        <div class="card-body">
+                            <form action="{{ url_for('student_submit_work') }}" method="POST" enctype="multipart/form-data" id="studentUploadForm">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <input type="hidden" name="student_work_status" value="Submitted">
-                                <div class="modal-header">
-                                    <h5 class="modal-title"><i class="bi bi-send me-2"></i>Submit Work</h5>
-                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                </div>
-                                <div class="modal-body">
-                                    <p>Submitting: <strong id="submitWorkTitle"></strong></p>
-                                    <div class="mb-3">
-                                        <label class="form-label">Response / Notes (Optional)</label>
-                                        <textarea class="form-control" name="student_work_response" rows="3" placeholder="Add any notes for your supervisor..."></textarea>
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label">Title <span class="text-danger">*</span></label>
+                                        <input type="text" class="form-control" name="title" required placeholder="e.g. SRS Document v1.0">
                                     </div>
-                                    <div class="mb-3">
-                                        <label class="form-label">Attach Submission File (Optional)</label>
-                                        <input type="file" class="form-control" name="student_submission_file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.zip,.rar,.png,.jpg,.jpeg">
-                                        <div class="form-text">Upload your work file to submit with this task.</div>
+                                    <div class="col-md-6">
+                                        <label class="form-label">Submission Type</label>
+                                        <select class="form-select" name="submission_type">
+                                            <option value="Proposal">Proposal</option>
+                                            <option value="Progress Report">Progress Report</option>
+                                            <option value="Final Report">Final Report</option>
+                                            <option value="Code">Code</option>
+                                            <option value="Presentation">Presentation</option>
+                                            <option value="General" selected>General</option>
+                                        </select>
                                     </div>
-                                </div>
-                                <div class="modal-footer">
-                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                                    <button type="submit" class="btn btn-primary"><i class="bi bi-send me-2"></i>Submit</button>
+                                    <div class="col-12">
+                                        <label class="form-label">Notes (optional)</label>
+                                        <input type="text" class="form-control" name="description" placeholder="Brief summary of changes...">
+                                    </div>
+                                    <div class="col-12">
+                                        <div class="upload-dropzone" id="subDropzone">
+                                            <i class="bi bi-cloud-arrow-up fs-2 text-primary d-block mb-1"></i>
+                                            <div class="fw-semibold" id="subFileNameLabel">Click to browse or drag &amp; drop a file here</div>
+                                            <div class="small text-muted">PDF, DOCX, PPTX, ZIP, XLSX, PNG/JPG (Max 16 MB)</div>
+                                            <input type="file" name="file" id="subFileInput" style="position:absolute;opacity:0;width:1px;height:1px;pointer-events:none;">
+                                        </div>
+                                        <div id="subFileError" class="text-danger small mt-1 d-none">Please choose a file before uploading.</div>
+                                    </div>
+                                    <div class="col-12">
+                                        <button type="submit" class="btn btn-role"><i class="bi bi-upload me-1"></i>Submit Work</button>
+                                    </div>
                                 </div>
                             </form>
                         </div>
                     </div>
+                    {% endif %}
+
+                    <!-- Submissions Filter & Table -->
+                    <div class="card">
+                        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <h5 class="mb-0"><i class="bi bi-files me-2 text-primary"></i>My Submissions ({{ submissions|length }})</h5>
+                            <div class="d-flex gap-2">
+                                <select class="form-select form-select-sm" id="submissionTypeFilter">
+                                    <option value="all">All Types</option>
+                                    <option value="Proposal">Proposal</option>
+                                    <option value="Progress Report">Progress Report</option>
+                                    <option value="Final Report">Final Report</option>
+                                    <option value="Code">Code</option>
+                                    <option value="Presentation">Presentation</option>
+                                    <option value="Task Submission">Task Submission</option>
+                                    <option value="General">General</option>
+                                </select>
+                                <select class="form-select form-select-sm" id="submissionSortFilter">
+                                    <option value="newest">Newest First</option>
+                                    <option value="oldest">Oldest First</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="card-body p-0">
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle mb-0" id="studentSubTable">
+                                    <thead>
+                                        <tr><th>Title &amp; Feedback</th><th>Type</th><th>Size</th><th>Status</th><th>Date</th><th class="text-end">Actions</th></tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for sub in submissions %}
+                                        <tr class="st-sub-row" data-type="{{ sub.submission_type }}" data-ts="{{ sub.created_at.timestamp() if sub.created_at else 0 }}">
+                                            <td>
+                                                <div class="fw-semibold">{{ sub.title }}</div>
+                                                <small class="text-muted d-block">{{ sub.original_filename }}</small>
+                                                {% if sub.feedback %}
+                                                <div class="mt-1 p-2 rounded bg-light border small"><strong>Feedback:</strong> {{ sub.feedback }}</div>
+                                                {% endif %}
+                                            </td>
+                                            <td><span class="badge bg-secondary-subtle text-secondary">{{ sub.submission_type }}</span></td>
+                                            <td class="small">{{ sub.file_size_display }}</td>
+                                            <td><span class="badge {% if sub.status == 'Approved' %}bg-success{% elif sub.status == 'Rejected' %}bg-danger{% elif sub.status == 'Reviewed' %}bg-info text-dark{% else %}bg-warning text-dark{% endif %}">{{ sub.status }}</span></td>
+                                            <td class="small text-muted">{{ sub.created_at.strftime('%d %b %Y') if sub.created_at else '' }}</td>
+                                            <td class="text-end">
+                                                <a href="{{ url_for('download_submission', submission_id=sub.id) }}" class="btn btn-sm btn-outline-primary me-1" title="Download"><i class="bi bi-download"></i></a>
+                                                {% if sub.status == 'Submitted' %}
+                                                <form action="{{ url_for('delete_submission', submission_id=sub.id) }}" method="POST" class="d-inline" onsubmit="return confirm('Delete this submission?');">
+                                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete"><i class="bi bi-trash"></i></button>
+                                                </form>
+                                                {% endif %}
+                                            </td>
+                                        </tr>
+                                        {% else %}
+                                        <tr><td colspan="6" class="text-center py-5 text-muted">No submissions uploaded yet.</td></tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
-                <!-- Resources Section -->
-                <div id="resources" class="content-section">
-                    <h2 class="mb-4">Resources</h2>
-                    {% if resources|length > 0 %}
-                    <div class="row">
-                        {% for r in resources %}
-                        <div class="col-md-4 mb-3">
-                            <div class="card h-100 border-0 shadow-sm">
-                                <div class="card-body text-center">
-                                    <i class="bi {{ r.icon_class }}" style="font-size: 3rem;"></i>
-                                    <h5 class="mt-3">{{ r.title }}</h5>
-                                    <p class="text-muted mb-1">{{ r.category }}</p>
-                                    {% if r.description %}<p class="text-muted small">{{ r.description }}</p>{% endif %}
-                                    <small class="text-muted d-block mb-2">{{ r.file_size_display }} &middot; {{ r.original_filename }}</small>
-                                    <a href="{{ url_for('download_resource', resource_id=r.id) }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-download me-1"></i>Download</a>
+                <!-- SECTION 6: SUPERVISOR FEEDBACK (Own group strictly!) -->
+                <div id="feedback" class="content-section">
+                    <div class="section-header-bar">
+                        <div>
+                            <h2>Supervisor Feedback</h2>
+                            <p>Read remarks for your group and reply directly to your supervisor</p>
+                        </div>
+                    </div>
+
+                    <div class="card mb-3 p-3">
+                        <div class="row g-2">
+                            <div class="col-md-7"><input type="text" class="form-control" id="stRemarkSearch" placeholder="Search feedback..."></div>
+                            <div class="col-md-5">
+                                <select class="form-select" id="stRemarkFilter">
+                                    <option value="all">All Feedback ({{ total_remarks }})</option>
+                                    <option value="Positive">Positive ({{ positive_remarks_count }})</option>
+                                    <option value="Suggestion">Suggestions ({{ suggestion_remarks_count }})</option>
+                                    <option value="General">General</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    {% if student_remarks %}
+                        {% for rm in student_remarks %}
+                        <div class="card mb-3 st-remark-card" data-type="{{ rm.remark_type }}" data-search="{{ rm.search_text }}">
+                            <div class="card-body">
+                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="avatar-initials"><i class="bi bi-chat-left-quote"></i></span>
+                                        <div>
+                                            <div class="fw-bold">{{ rm.teacher_name }}</div>
+                                            <div class="small text-muted">{{ rm.timestamp.strftime('%d %b %Y, %H:%M') if rm.timestamp else '' }} · {{ rm.remarks_to }}</div>
+                                        </div>
+                                    </div>
+                                    <span class="badge bg-{{ rm.badge_class }}">{{ rm.badge_label }}</span>
                                 </div>
+                                <p class="mb-3">{{ rm.content }}</p>
+
+                                {% if rm.responses %}
+                                <div class="ps-3 border-start border-3 border-primary mb-3">
+                                    {% for resp in rm.responses %}
+                                    <div class="small mb-1">
+                                        <strong>{{ resp.student_name }}</strong>
+                                        <span class="text-muted">({{ resp.timestamp.strftime('%d %b, %H:%M') if resp.timestamp else '' }}):</span>
+                                        {{ resp.content }}
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                                {% endif %}
+
+                                <form action="{{ url_for('add_remark_response') }}" method="POST" class="d-flex gap-2">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <input type="hidden" name="remark_id" value="{{ rm.id }}">
+                                    <input type="text" class="form-control form-control-sm" name="content" required placeholder="Write a reply to your supervisor...">
+                                    <button type="submit" class="btn btn-sm btn-role"><i class="bi bi-reply me-1"></i>Reply</button>
+                                </form>
                             </div>
                         </div>
                         {% endfor %}
-                    </div>
                     {% else %}
-                    <div class="text-center py-5 text-muted">
-                        <i class="bi bi-journal-x" style="font-size: 3rem;"></i>
-                        <p class="mt-2 mb-0">No resources available yet. Your supervisor or admin will upload resources here.</p>
+                    <div class="card p-5 text-center text-muted">
+                        <i class="bi bi-chat-left-dots fs-1 d-block mb-2"></i>
+                        No feedback remarks received yet.
                     </div>
                     {% endif %}
                 </div>
 
+                <!-- SECTION 7: SCHEDULE & VIVAS -->
+                <div id="schedule" class="content-section">
+                    <div class="section-header-bar">
+                        <div>
+                            <h2>Schedule &amp; Viva Defense</h2>
+                            <p>Check your scheduled FYP viva sessions and daily timetable</p>
+                        </div>
+                        <a href="{{ url_for('student_schedule') }}" class="btn btn-role btn-sm">
+                            <i class="bi bi-calendar-week me-1"></i>Open Full Weekly Timetable
+                        </a>
+                    </div>
+
+                    <div class="card mb-4">
+                        <div class="card-header"><h5 class="mb-0"><i class="bi bi-calendar-check me-2 text-primary"></i>My Scheduled Viva Sessions</h5></div>
+                        <div class="card-body p-0">
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle mb-0">
+                                    <thead><tr><th>Date</th><th>Time</th><th>Duration</th><th>Room</th><th>Evaluator</th><th>Status</th></tr></thead>
+                                    <tbody>
+                                        {% for v in student_vivas %}
+                                        <tr>
+                                            <td class="fw-semibold">{{ v.scheduled_date.strftime('%d %b %Y') }}</td>
+                                            <td>{{ v.scheduled_time }}</td>
+                                            <td>{{ v.duration_minutes }} mins</td>
+                                            <td><span class="badge bg-info-subtle text-info">{{ v.location or 'TBA' }}</span></td>
+                                            <td>{{ (v.teacher.first_name ~ ' ' ~ v.teacher.last_name) if v.teacher else 'TBA' }}</td>
+                                            <td><span class="badge bg-primary">{{ v.status }}</span></td>
+                                        </tr>
+                                        {% else %}
+                                        <tr><td colspan="6" class="text-center py-4 text-muted">No viva defense scheduled for your group yet.</td></tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <div class="card h-100">
+                                <div class="card-header"><h5 class="mb-0">Today ({{ today }})</h5></div>
+                                <div class="card-body">
+                                    {% for sc in today_schedules %}
+                                    <div class="list-row">
+                                        <div><div class="name">{{ sc.subject }}</div><div class="meta">{{ sc.time }} · Room {{ sc.room }}</div></div>
+                                        <span class="status-pill upcoming">{{ sc.status }}</span>
+                                    </div>
+                                    {% else %}<p class="text-muted small mb-0">No classes today.</p>{% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card h-100">
+                                <div class="card-header"><h5 class="mb-0">Tomorrow ({{ tomorrow }})</h5></div>
+                                <div class="card-body">
+                                    {% for sc in tomorrow_schedules %}
+                                    <div class="list-row">
+                                        <div><div class="name">{{ sc.subject }}</div><div class="meta">{{ sc.time }} · Room {{ sc.room }}</div></div>
+                                        <span class="status-pill neutral">Tomorrow</span>
+                                    </div>
+                                    {% else %}<p class="text-muted small mb-0">No classes tomorrow.</p>{% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SECTION 8: RESOURCES -->
+                <div id="resources" class="content-section">
+                    <div class="section-header-bar">
+                        <div>
+                            <h2>FYP Resources Library</h2>
+                            <p>Download official templates, handbooks, and schedules</p>
+                        </div>
+                    </div>
+
+                    <div class="row g-3">
+                        {% for r in resources %}
+                        <div class="col-md-6 col-xl-4">
+                            <div class="card h-100">
+                                <div class="card-body d-flex flex-column">
+                                    <div class="d-flex align-items-center gap-3 mb-2">
+                                        <i class="bi {{ r.icon_class }} fs-2"></i>
+                                        <div>
+                                            <div class="fw-bold">{{ r.title }}</div>
+                                            <span class="badge bg-secondary-subtle text-secondary">{{ r.category }}</span>
+                                            <small class="text-muted ms-1">{{ r.file_size_display }}</small>
+                                        </div>
+                                    </div>
+                                    {% if r.description %}<p class="small text-muted flex-grow-1 mb-3">{{ r.description }}</p>{% endif %}
+                                    <a href="{{ url_for('download_resource', resource_id=r.id) }}" class="btn btn-sm btn-outline-primary mt-auto">
+                                        <i class="bi bi-download me-1"></i>Download File
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                        {% else %}
+                        <div class="col-12"><div class="card p-5 text-center text-muted">No resources published yet.</div></div>
+                        {% endfor %}
+                    </div>
+                </div>
             </div>
         </div>
     </div>
 
-    <!-- Bootstrap JS -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    
-    <!-- SocketIO Library -->
-    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
-    
-    <!-- Real-time Updates Module -->
-    <script src="{{ url_for('static', filename='js/realtime-updates.js') }}"></script>
-    
-    <!-- Initialize Real-time Updates for Student -->
-    <script>
-        document.addEventListener('DOMContentLoaded', function() {
-            // Initialize real-time updates for student dashboard
-            const realtimeUpdates = new RealtimeUpdates({
-                role: 'student',
-                userId: {{ current_user.id }},
-                updateInterval: 5000
-            });
-
-            // Handle dashboard updates
-            realtimeUpdates.on('onDashboardUpdate', function(data) {
-                console.log('Student dashboard updated:', data);
-                if (data.assigned_work_total !== undefined) {
-                    const workTotal = document.querySelector('[data-stat="work-total"]');
-                    if (workTotal) workTotal.textContent = data.assigned_work_total;
-                }
-                if (data.assigned_work_pending !== undefined) {
-                    const workPending = document.querySelector('[data-stat="work-pending"]');
-                    if (workPending) workPending.textContent = data.assigned_work_pending;
-                }
-            });
-
-            // Handle task updates
-            document.addEventListener('taskUpdated', function(e) {
-                const data = e.detail;
-                if ('Notification' in window && Notification.permission === 'granted') {
-                    new Notification('New Task', { body: 'A new task has been assigned' });
-                }
-            });
-
-            // Handle remark updates
-            document.addEventListener('remarkReceived', function(e) {
-                const data = e.detail;
-                if ('Notification' in window && Notification.permission === 'granted') {
-                    new Notification('New Remark', { body: data.content || 'Feedback from supervisor' });
-                }
-            });
-
-            // Listen for notifications
-            if ('Notification' in window && Notification.permission === 'default') {
-                Notification.requestPermission();
-            }
-        });
-    </script>
-    
-    <script>
-        // Section navigation
-        document.addEventListener('DOMContentLoaded', function() {
-            const sectionLinks = document.querySelectorAll('.section-link');
-            
-            sectionLinks.forEach(link => {
-                link.addEventListener('click', function(e) {
-                    e.preventDefault();
-                    const targetSection = this.getAttribute('data-section');
-                    
-                    // Hide all sections
-                    document.querySelectorAll('.content-section').forEach(section => {
-                        section.classList.remove('active');
-                    });
-                    
-                    // Show target section
-                    const target = document.getElementById(targetSection);
-                    if (target) {
-                        target.classList.add('active');
-                    }
-                    
-                    // Update sidebar active state
-                    document.querySelectorAll('.sidebar .nav-link').forEach(navLink => {
-                        navLink.classList.remove('active');
-                    });
-                    
-                    // Find and activate the sidebar link
-                    const sidebarLink = document.querySelector('.sidebar .nav-link[data-section="' + targetSection + '"]');
-                    if (sidebarLink) {
-                        sidebarLink.classList.add('active');
-                    }
-                    
-                    // Load proposals if project-proposal section is clicked
-                    if (targetSection === 'project-proposal') {
-                        loadProposals();
-                    }
-                });
-            });
-
-            // Submit Work Modal population
-            document.querySelectorAll('.submit-work-btn').forEach(function(btn) {
-                btn.addEventListener('click', function() {
-                    const id = this.getAttribute('data-id');
-                    const title = this.getAttribute('data-title');
-                    document.getElementById('submitWorkTitle').textContent = title;
-                    document.getElementById('submitWorkForm').action = '/student/update_work/' + id;
-                });
-            });
-
-            // Supervisor remarks filtering and search
-            const remarkFilter = document.getElementById('remarkFilter');
-            const remarkSearch = document.getElementById('remarkSearch');
-            if (remarkFilter && remarkSearch) {
-                const remarkItems = document.querySelectorAll('.remark-item');
-
-                function filterRemarks() {
-                    const filterValue = remarkFilter.value;
-                    const searchValue = remarkSearch.value.trim().toLowerCase();
-
-                    remarkItems.forEach(function(item) {
-                        const type = item.getAttribute('data-remark-type');
-                        const text = item.getAttribute('data-search-text').toLowerCase();
-                        const matchesFilter = filterValue === 'All' || type === filterValue;
-                        const matchesSearch = !searchValue || text.includes(searchValue);
-                        item.style.display = matchesFilter && matchesSearch ? '' : 'none';
-                    });
-                }
-
-                remarkFilter.addEventListener('change', filterRemarks);
-                remarkSearch.addEventListener('input', filterRemarks);
-            }
-
-            // Assigned work filtering and search
-            const assignedStatusFilter = document.getElementById('assignedStatusFilter');
-            const assignedPriorityFilter = document.getElementById('assignedPriorityFilter');
-            const assignedWorkSearch = document.getElementById('assignedWorkSearch');
-            if (assignedStatusFilter && assignedPriorityFilter && assignedWorkSearch) {
-                const assignedRows = document.querySelectorAll('.assigned-work-row');
-
-                function filterAssignedWork() {
-                    const statusValue = assignedStatusFilter.value;
-                    const priorityValue = assignedPriorityFilter.value;
-                    const searchValue = assignedWorkSearch.value.trim().toLowerCase();
-
-                    assignedRows.forEach(function(row) {
-                        const status = row.getAttribute('data-status');
-                        const priority = row.getAttribute('data-priority');
-                        const text = row.getAttribute('data-search-text');
-                        const matchesStatus = statusValue === 'All' || status === statusValue;
-                        const matchesPriority = priorityValue === 'All' || priority === priorityValue;
-                        const matchesSearch = !searchValue || text.includes(searchValue);
-                        row.style.display = matchesStatus && matchesPriority && matchesSearch ? '' : 'none';
-                    });
-                }
-
-                assignedStatusFilter.addEventListener('change', filterAssignedWork);
-                assignedPriorityFilter.addEventListener('change', filterAssignedWork);
-                assignedWorkSearch.addEventListener('input', filterAssignedWork);
-            }
-
-            // File upload drag/drop UI for submissions
-            const dropzone = document.getElementById('submissionDropzone');
-            const fileInput = document.getElementById('submission_file');
-            const chooseFileButton = document.getElementById('chooseFileButton');
-            if (dropzone && fileInput && chooseFileButton) {
-                chooseFileButton.addEventListener('click', function() {
-                    fileInput.click();
-                });
-
-                dropzone.addEventListener('click', function(event) {
-                    if (event.target === dropzone) {
-                        fileInput.click();
-                    }
-                });
-
-                ['dragenter', 'dragover'].forEach(eventName => {
-                    dropzone.addEventListener(eventName, function(e) {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        dropzone.classList.add('dragover');
-                    });
-                });
-
-                ['dragleave', 'drop'].forEach(eventName => {
-                    dropzone.addEventListener(eventName, function(e) {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        dropzone.classList.remove('dragover');
-                    });
-                });
-
-                dropzone.addEventListener('drop', function(e) {
-                    if (e.dataTransfer.files && e.dataTransfer.files.length) {
-                        fileInput.files = e.dataTransfer.files;
-                    }
-                });
-
-                fileInput.addEventListener('change', function() {
-                    if (fileInput.files.length) {
-                        chooseFileButton.textContent = fileInput.files[0].name;
-                    }
-                });
-            }
-
-            // Reply functionality for remarks
-            document.addEventListener('click', function(e) {
-                if (e.target.classList.contains('reply-btn') || e.target.closest('.reply-btn')) {
-                    const btn = e.target.classList.contains('reply-btn') ? e.target : e.target.closest('.reply-btn');
-                    const remarkId = btn.getAttribute('data-remark-id');
-                    const replyForm = document.getElementById('reply-form-' + remarkId);
-                    if (replyForm) {
-                        replyForm.classList.remove('d-none');
-                        // Focus on textarea
-                        const textarea = replyForm.querySelector('textarea');
-                        if (textarea) {
-                            textarea.focus();
-                        }
-                    }
-                }
-                
-                if (e.target.classList.contains('cancel-reply') || e.target.closest('.cancel-reply')) {
-                    const btn = e.target.classList.contains('cancel-reply') ? e.target : e.target.closest('.cancel-reply');
-                    const remarkId = btn.getAttribute('data-remark-id');
-                    const replyForm = document.getElementById('reply-form-' + remarkId);
-                    if (replyForm) {
-                        replyForm.classList.add('d-none');
-                        // Clear textarea
-                        const textarea = replyForm.querySelector('textarea');
-                        if (textarea) {
-                            textarea.value = '';
-                        }
-                    }
-                }
-            });
-
-            // Load proposals on page load if group leader
-            if (document.getElementById('project-proposal')) {
-                loadProposalsOnInit();
-            }
-        });
-
-        // Load proposals from server
-        function loadProposals() {
-            fetch('{{ url_for("project_proposal") }}')
-                .then(response => response.json())
-                .then(data => {
-                    if (data.success) {
-                        displayProposals(data.proposals);
-                    }
-                })
-                .catch(error => {
-                    console.error('Error loading proposals:', error);
-                    document.getElementById('proposalsContainer').innerHTML = '<p class="text-danger"><i class="bi bi-exclamation-triangle me-2"></i>Error loading proposals</p>';
-                });
-        }
-
-        function loadProposalsOnInit() {
-            setTimeout(loadProposals, 500);
-        }
-
-        // Display proposals in the container
-        function displayProposals(proposals) {
-            const container = document.getElementById('proposalsContainer');
-            
-            if (!proposals || proposals.length === 0) {
-                container.innerHTML = '<p class="text-muted"><i class="bi bi-info-circle me-2"></i>No proposals submitted yet.</p>';
-                return;
-            }
-
-            let html = '<div class="row g-3">';
-            
-            proposals.forEach(proposal => {
-                const statusBadge = proposal.status === 'Pending' ? 'bg-warning' : (proposal.status === 'Approved' ? 'bg-success' : 'bg-danger');
-                const statusText = proposal.status === 'Pending' ? '<i class="bi bi-hourglass-split me-1"></i>Pending Review' : (proposal.status === 'Approved' ? '<i class="bi bi-check-circle me-1"></i>Approved' : '<i class="bi bi-x-circle me-1"></i>Rejected');
-                
-                html += `
-                    <div class="col-md-6">
-                        <div class="card h-100">
-                            <div class="card-header bg-light">
-                                <h6 class="card-title mb-1">${proposal.title}</h6>
-                                <small class="text-muted">Category: ${proposal.major}</small>
-                            </div>
-                            <div class="card-body">
-                                <p class="card-text small mb-2">${proposal.description.substring(0, 150)}...</p>
-                                <small class="text-muted d-block mb-2">
-                                    <i class="bi bi-calendar me-1"></i>Submitted: ${proposal.created_at}
-                                </small>
-                                <span class="badge ${statusBadge}">${statusText}</span>
-                                ${proposal.feedback ? `<small class="text-muted d-block mt-2"><strong>Feedback:</strong> ${proposal.feedback}</small>` : ''}
-                            </div>
-                            <div class="card-footer bg-light">
-                                <a href="#" class="btn btn-sm btn-outline-primary" onclick="viewProposalDetails('${proposal.id}', '${proposal.title}', '${proposal.description}', '${proposal.major}', '${proposal.status}', '${proposal.created_at}')">
-                                    <i class="bi bi-eye me-1"></i>View Details
-                                </a>
-                                ${proposal.file_attachment ? `<a href="/proposal/${proposal.id}/download" class="btn btn-sm btn-outline-success"><i class="bi bi-download me-1"></i>Download</a>` : ''}
-                            </div>
+    <!-- Submit Assigned Work Modal -->
+    <div class="modal fade" id="submitWorkModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header"><h5 class="modal-title"><i class="bi bi-upload text-primary me-2"></i>Submit Task</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                <form id="submitWorkForm" method="POST" enctype="multipart/form-data">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="status" value="Submitted">
+                    <div class="modal-body">
+                        <p class="small text-muted mb-3">Task: <strong id="swModalTitle"></strong></p>
+                        <div class="mb-3">
+                            <label class="form-label">Completion Notes</label>
+                            <textarea class="form-control" name="student_response" rows="3" placeholder="Summarize what you completed..."></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Attach Deliverable File (optional)</label>
+                            <input type="file" class="form-control" name="submission_file">
                         </div>
                     </div>
-                `;
-            });
-            
-            html += '</div>';
-            container.innerHTML = html;
-        }
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-role">Submit for Review</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
 
-        // View proposal details
-        function viewProposalDetails(id, title, description, major, status, created_at) {
-            alert(`Proposal: ${title}\n\nCategory: ${major}\nStatus: ${status}\nSubmitted: ${created_at}\n\nDescription: ${description}`);
-        }
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <script src="{{ url_for('static', filename='js/realtime-updates.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/fyp-ui.js') }}"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            // Realtime updates
+            const rt = new RealtimeUpdates({ role: 'student', userId: {{ current_user.id }}, updateInterval: 8000 });
+            rt.on('onDashboardUpdate', function (data) {
+                if (data.assigned_work_total !== undefined) {
+                    const el = document.querySelector('[data-stat="work-total"]');
+                    if (el) el.textContent = data.assigned_work_total;
+                }
+                if (data.assigned_work_pending !== undefined) {
+                    const el = document.querySelector('[data-stat="work-pending"]');
+                    if (el) el.textContent = data.assigned_work_pending;
+                }
+            });
+
+            // Charts
+            if (typeof Chart !== 'undefined') {
+                const stData = {{ student_chart_data|tojson }};
+                Chart.defaults.font.family = "'Inter', sans-serif";
+                Chart.defaults.color = '#64748b';
+
+                const progCtx = document.getElementById('studentProgressChart');
+                if (progCtx) {
+                    const p = Math.max(0, Math.min(100, stData.progress || 0));
+                    new Chart(progCtx, {
+                        type: 'doughnut',
+                        data: {
+                            labels: ['Completed', 'Remaining'],
+                            datasets: [{
+                                data: [p, 100 - p],
+                                backgroundColor: ['#0284c7', '#e2e8f0'],
+                                borderWidth: 0
+                            }]
+                        },
+                        options: { responsive: true, maintainAspectRatio: false, cutout: '76%', plugins: { legend: { display: false } } }
+                    });
+                }
+
+                const tCtx = document.getElementById('studentTaskChart');
+                if (tCtx) {
+                    const hasT = stData.tasks.values.some(v => v > 0);
+                    new Chart(tCtx, {
+                        type: 'doughnut',
+                        data: {
+                            labels: hasT ? stData.tasks.labels : ['No Tasks'],
+                            datasets: [{
+                                data: hasT ? stData.tasks.values : [1],
+                                backgroundColor: hasT ? ['#10b981', '#0ea5e9', '#3b82f6', '#f59e0b', '#ef4444'] : ['#e2e8f0'],
+                                borderWidth: 2,
+                                borderColor: '#fff'
+                            }]
+                        },
+                        options: { responsive: true, maintainAspectRatio: false, cutout: '70%', plugins: { legend: { display: false }, tooltip: { enabled: hasT } } }
+                    });
+                }
+            }
+
+            // Submit Work Modal
+            const swModal = new bootstrap.Modal(document.getElementById('submitWorkModal'));
+            document.querySelectorAll('.open-submit-work-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.getElementById('swModalTitle').textContent = btn.dataset.title;
+                    document.getElementById('submitWorkForm').action = '/student/update_work/' + btn.dataset.id;
+                    swModal.show();
+                });
+            });
+
+            // Working Drag-and-Drop File Upload with visible validation
+            const dropzone = document.getElementById('subDropzone');
+            const fileInput = document.getElementById('subFileInput');
+            const fileLabel = document.getElementById('subFileNameLabel');
+            const fileError = document.getElementById('subFileError');
+            const uploadForm = document.getElementById('studentUploadForm');
+            if (dropzone && fileInput) {
+                const showFileName = () => {
+                    if (fileInput.files && fileInput.files.length > 0) {
+                        fileLabel.textContent = 'Selected: ' + fileInput.files[0].name;
+                        if (fileError) fileError.classList.add('d-none');
+                    }
+                };
+                dropzone.addEventListener('click', () => fileInput.click());
+                fileInput.addEventListener('change', showFileName);
+                dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('dragover'); });
+                dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+                dropzone.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    dropzone.classList.remove('dragover');
+                    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                        fileInput.files = e.dataTransfer.files;
+                        showFileName();
+                    }
+                });
+                if (uploadForm) {
+                    uploadForm.addEventListener('submit', (e) => {
+                        if (!fileInput.files || fileInput.files.length === 0) {
+                            e.preventDefault();
+                            if (fileError) fileError.classList.remove('d-none');
+                        }
+                    });
+                }
+            }
+
+            // Working Submissions Type Filter & Sort
+            const typeSel = document.getElementById('submissionTypeFilter');
+            const sortSel = document.getElementById('submissionSortFilter');
+            const subTbody = document.querySelector('#studentSubTable tbody');
+            function updateSubmissionsTable() {
+                if (!subTbody) return;
+                const rows = Array.from(subTbody.querySelectorAll('.st-sub-row'));
+                const typeVal = typeSel ? typeSel.value : 'all';
+                const sortVal = sortSel ? sortSel.value : 'newest';
+                rows.sort((a, b) => {
+                    const ta = parseFloat(a.dataset.ts || '0');
+                    const tb = parseFloat(b.dataset.ts || '0');
+                    return sortVal === 'oldest' ? (ta - tb) : (tb - ta);
+                });
+                rows.forEach(r => {
+                    r.style.display = (typeVal === 'all' || r.dataset.type === typeVal) ? '' : 'none';
+                    subTbody.appendChild(r);
+                });
+            }
+            if (typeSel) typeSel.addEventListener('change', updateSubmissionsTable);
+            if (sortSel) sortSel.addEventListener('change', updateSubmissionsTable);
+
+            // Assigned Work filters
+            const wS = document.getElementById('stWorkSearch');
+            const wSt = document.getElementById('stWorkStatus');
+            const wPr = document.getElementById('stWorkPriority');
+            const runWFilter = () => {
+                const q = (wS ? wS.value : '').trim().toLowerCase();
+                const st = wSt ? wSt.value : 'all';
+                const pr = wPr ? wPr.value : 'all';
+                document.querySelectorAll('.st-work-row').forEach(r => {
+                    const ok = (!q || (r.dataset.search || '').includes(q)) && (st === 'all' || r.dataset.status === st) && (pr === 'all' || r.dataset.priority === pr);
+                    r.style.display = ok ? '' : 'none';
+                });
+            };
+            if (wS) wS.addEventListener('input', runWFilter);
+            if (wSt) wSt.addEventListener('change', runWFilter);
+            if (wPr) wPr.addEventListener('change', runWFilter);
+
+            // Feedback filters
+            const rS = document.getElementById('stRemarkSearch');
+            const rF = document.getElementById('stRemarkFilter');
+            const runRFilter = () => {
+                const q = (rS ? rS.value : '').trim().toLowerCase();
+                const f = rF ? rF.value : 'all';
+                document.querySelectorAll('.st-remark-card').forEach(c => {
+                    const ok = (!q || (c.dataset.search || '').includes(q)) && (f === 'all' || c.dataset.type === f);
+                    c.style.display = ok ? '' : 'none';
+                });
+            };
+            if (rS) rS.addEventListener('input', runRFilter);
+            if (rF) rF.addEventListener('change', runRFilter);
+        });
     </script>
 </body>
-
 </html>
