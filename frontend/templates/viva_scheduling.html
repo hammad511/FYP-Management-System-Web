@@ -4,159 +4,51 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Viva Scheduling - FYP Management System</title>
-    <!-- Bootstrap CSS -->
+    <title>Viva Scheduling - FYP Admin</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <!-- Bootstrap Icons -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
-    <!-- Modern CSS -->
     <link href="{{ url_for('static', filename='css/modern-ui.css') }}" rel="stylesheet">
-    <!-- Google Fonts -->
+    <link href="{{ url_for('static', filename='css/admin-modern.css') }}" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <style>
-        .navbar {
-            position: relative;
-            z-index: 1050;
-        }
-        .page-header {
-            background: linear-gradient(135deg, var(--primary-600) 0%, var(--primary-700) 100%);
-            color: white;
-            padding: 2rem 1.5rem;
-            margin: 0;
-            border-radius: 0 0 var(--radius-xl) var(--radius-xl);
-        }
-        .page-header h1 {
-            font-size: 1.75rem;
-            font-weight: 700;
-            margin-bottom: 0.5rem;
-        }
-        .page-header p {
-            opacity: 0.9;
-            font-weight: 500;
-            margin-bottom: 0;
-        }
-        @media (max-width: 768px) {
-            .sidebar {
-                position: fixed;
-                left: -100%;
-                top: 0;
-                z-index: 1000;
-                transition: left 0.3s ease;
-            }
-            .sidebar.show {
-                left: 0;
-            }
-            .main-content {
-                margin-left: 0;
-            }
-        }
-    </style>
 </head>
 
-<body>
-    <!-- Modern Navbar -->
-    <nav class="navbar navbar-expand-lg navbar-dark">
-        <div class="container-fluid">
-            <a class="navbar-brand" href="#">
-                <i class="bi bi-speedometer2 me-2"></i>
-                <span>FYP Admin</span>
-            </a>
-            <div class="d-flex ms-auto">
-                <div class="dropdown">
-                    <button class="btn btn-light btn-sm py-2 px-3" type="button" id="userDropdown" data-bs-toggle="dropdown">
-                        <i class="bi bi-person-circle me-2"></i>
-                        <span>{{ current_user.first_name }}</span>
-                        <i class="bi bi-chevron-down ms-2"></i>
-                    </button>
-                    <ul class="dropdown-menu dropdown-menu-end">
-                        <li><a class="dropdown-item" href="{{ url_for('profile') }}">
-                            <i class="bi bi-person me-2"></i>Profile
-                        </a></li>
-                        <li><hr class="dropdown-divider"></li>
-                        <li><a class="dropdown-item text-danger" href="{{ url_for('logout') }}">
-                            <i class="bi bi-box-arrow-right me-2"></i>Logout
-                        </a></li>
-                    </ul>
-                </div>
-            </div>
-        </div>
-    </nav>
+<body class="admin-shell">
+    {% include '_admin_navbar.html' %}
 
     <!-- Page Header -->
-    <div class="page-header">
+    <div class="admin-page-header">
         <div class="container-fluid">
-            <div class="d-flex justify-content-between align-items-center">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
                 <div>
                     <h1><i class="bi bi-calendar-check me-2"></i>FYP Viva Scheduling</h1>
-                    <p>Schedule and manage viva examinations for project groups</p>
+                    <p>Monitor scheduled viva examinations, evaluators, rooms, and completion status</p>
                 </div>
-                {% if can_manage_viva %}
-                <button class="btn btn-light" data-bs-toggle="modal" data-bs-target="#scheduleVivaModal">
-                    <i class="bi bi-plus-circle me-2"></i>Schedule New Viva
-                </button>
-                {% endif %}
+                <div class="d-flex gap-2">
+                    <a href="{{ url_for('admin_scheduling') }}" class="btn btn-outline-light btn-sm fw-semibold">
+                        <i class="bi bi-building me-1"></i>Manage Rooms
+                    </a>
+                    {% if can_manage_viva %}
+                    <button class="btn btn-light btn-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#scheduleVivaModal">
+                        <i class="bi bi-plus-circle me-1"></i>Schedule New Viva
+                    </button>
+                    {% endif %}
+                </div>
             </div>
         </div>
     </div>
 
-    <div class="container-fluid">
+    <div class="container-fluid px-0">
         <div class="row g-0">
-            <!-- Modern Sidebar -->
-            <div class="col-lg-2 p-0 sidebar">
-                <div class="d-flex flex-column flex-shrink-0 p-3">
-                    <ul class="nav nav-pills flex-column gap-2">
-                        <li class="nav-item">
-                            <a href="{{ url_for('dashboard_admin') }}" class="nav-link">
-                                <i class="bi bi-grid me-3"></i>Dashboard
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a href="{{ url_for('dashboard_admin') }}#users" class="nav-link">
-                                <i class="bi bi-people me-3"></i>Users
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a href="{{ url_for('dashboard_admin') }}#group-projects" class="nav-link">
-                                <i class="bi bi-folder me-3"></i>Projects
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a href="{{ url_for('dashboard_admin') }}#groups" class="nav-link">
-                                <i class="bi bi-diagram-3 me-3"></i>Groups
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a href="{{ url_for('dashboard_admin') }}#reports" class="nav-link">
-                                <i class="bi bi-file-earmark-text me-3"></i>Reports
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="{{ url_for('admin_scheduling') }}">
-                                <i class="bi bi-calendar-week me-3"></i>Scheduling
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link active" href="{{ url_for('admin_viva_scheduling') }}">
-                                <i class="bi bi-calendar-check me-3"></i>Viva Scheduling
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a href="{{ url_for('dashboard_admin') }}#settings" class="nav-link">
-                                <i class="bi bi-gear me-3"></i>Settings
-                            </a>
-                        </li>
-                    </ul>
-                </div>
-            </div>
+            {% set active_page = 'viva' %}
+            {% include '_admin_sidebar.html' %}
 
             <!-- Main Content Area -->
-            <div class="col-lg-10 main-content p-4">
-                <!-- Flash Messages -->
+            <div class="col-lg-10 main-content">
                 {% with messages = get_flashed_messages(with_categories=true) %}
                 {% if messages %}
                     {% for category, message in messages %}
-                        <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show" role="alert">
-                            <i class="bi {% if category == 'success' %}bi-check-circle{% elif category == 'danger' %}bi-exclamation-triangle{% else %}bi-info-circle{% endif %} me-2"></i>
+                        <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show shadow-sm border-0" role="alert">
+                            <i class="bi {% if category == 'success' %}bi-check-circle-fill{% elif category == 'danger' %}bi-exclamation-triangle-fill{% else %}bi-info-circle-fill{% endif %} me-2"></i>
                             {{ message }}
                             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                         </div>
@@ -164,43 +56,117 @@
                 {% endif %}
                 {% endwith %}
 
+                {% set viva_scheduled = vivas|selectattr('status', 'equalto', 'Scheduled')|list|length %}
+                {% set viva_completed = vivas|selectattr('status', 'equalto', 'Completed')|list|length %}
+                {% set viva_cancelled = vivas|selectattr('status', 'equalto', 'Cancelled')|list|length %}
+
+                <!-- Summary KPI Strip -->
+                <div class="row g-3 mb-4">
+                    <div class="col-6 col-xl-3">
+                        <div class="admin-kpi-card" style="--kpi-accent:#2563eb;">
+                            <div class="kpi-head">
+                                <span class="kpi-icon" style="background:#eff6ff;color:#2563eb;"><i class="bi bi-calendar2-check"></i></span>
+                                <span class="kpi-value">{{ vivas|length }}</span>
+                            </div>
+                            <div class="kpi-label">Total Vivas</div>
+                            <div class="kpi-sub">All defense sessions</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-xl-3">
+                        <div class="admin-kpi-card" style="--kpi-accent:#3b82f6;">
+                            <div class="kpi-head">
+                                <span class="kpi-icon" style="background:#dbeafe;color:#1d4ed8;"><i class="bi bi-clock"></i></span>
+                                <span class="kpi-value text-primary">{{ viva_scheduled }}</span>
+                            </div>
+                            <div class="kpi-label">Scheduled</div>
+                            <div class="kpi-sub">Upcoming sessions</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-xl-3">
+                        <div class="admin-kpi-card" style="--kpi-accent:#10b981;">
+                            <div class="kpi-head">
+                                <span class="kpi-icon" style="background:#ecfdf5;color:#059669;"><i class="bi bi-check2-circle"></i></span>
+                                <span class="kpi-value text-success">{{ viva_completed }}</span>
+                            </div>
+                            <div class="kpi-label">Completed</div>
+                            <div class="kpi-sub">Evaluated defenses</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-xl-3">
+                        <div class="admin-kpi-card" style="--kpi-accent:#ef4444;">
+                            <div class="kpi-head">
+                                <span class="kpi-icon" style="background:#fef2f2;color:#dc2626;"><i class="bi bi-x-circle"></i></span>
+                                <span class="kpi-value text-danger">{{ viva_cancelled }}</span>
+                            </div>
+                            <div class="kpi-label">Cancelled</div>
+                            <div class="kpi-sub">Rescheduled / cancelled</div>
+                        </div>
+                    </div>
+                </div>
+
                 {% if not can_manage_viva %}
-                <div class="alert alert-info">
-                    <i class="bi bi-eye me-2"></i>Viva scheduling is view-only for admin. You can only view scheduled vivas.
+                <div class="alert alert-info border-0 shadow-sm d-flex align-items-center gap-2 mb-4">
+                    <i class="bi bi-eye-fill fs-5"></i>
+                    <span>Viva scheduling is view-only for admin. Coordinators manage viva creation and updates.</span>
                 </div>
                 {% endif %}
 
+                <!-- Filter Bar -->
+                <div class="card mb-4 p-3">
+                    <div class="row g-2 align-items-center">
+                        <div class="col-md-6">
+                            <div class="input-group">
+                                <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
+                                <input type="text" class="form-control border-start-0" id="vivaSearchInput" placeholder="Search by group, project, evaluator, or room...">
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <select class="form-select" id="vivaStatusFilter">
+                                <option value="all">All Statuses</option>
+                                <option value="Scheduled">Scheduled</option>
+                                <option value="Completed">Completed</option>
+                                <option value="Cancelled">Cancelled</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3 text-md-end">
+                            <span class="text-muted small" id="vivaCountLabel">Showing {{ vivas|length }} of {{ vivas|length }} vivas</span>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Scheduled Vivas Table -->
                 <div class="card mb-4">
-                    <div class="card-header bg-white">
-                        <h5 class="mb-0">Scheduled Vivas</h5>
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0"><i class="bi bi-list-check me-2 text-primary"></i>Scheduled Vivas</h5>
+                        <span class="badge bg-primary-subtle text-primary">{{ vivas|length }} total</span>
                     </div>
-                    <div class="card-body">
+                    <div class="card-body p-0">
                         {% if vivas %}
                         <div class="table-responsive">
-                            <table class="table table-hover">
+                            <table class="table table-hover align-middle mb-0" id="vivaTable">
                                 <thead>
                                     <tr>
                                         <th>Group</th>
                                         <th>Project</th>
-                                        <th>Date</th>
-                                        <th>Time</th>
+                                        <th>Date &amp; Time</th>
                                         <th>Duration</th>
                                         <th>Room</th>
                                         <th>Evaluator</th>
                                         <th>Status</th>
-                                        <th>Actions</th>
+                                        <th class="text-end">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     {% for viva in vivas %}
-                                    <tr>
-                                        <td>{{ viva.group.group_id }}</td>
-                                        <td>{{ viva.group.project_title }}</td>
-                                        <td>{{ viva.scheduled_date.strftime('%d-%m-%Y') }}</td>
-                                        <td>{{ viva.scheduled_time }}</td>
+                                    <tr class="viva-row" data-status="{{ viva.status }}" data-search="{{ (viva.group.group_id ~ ' ' ~ viva.group.project_title ~ ' ' ~ (viva.location or '') ~ ' ' ~ viva.teacher.first_name ~ ' ' ~ viva.teacher.last_name)|lower }}">
+                                        <td><span class="badge bg-light text-dark border">{{ viva.group.group_id }}</span></td>
+                                        <td class="fw-semibold">{{ viva.group.project_title }}</td>
+                                        <td>
+                                            <div>{{ viva.scheduled_date.strftime('%d %b %Y') }}</div>
+                                            <small class="text-muted">{{ viva.scheduled_time }}</small>
+                                        </td>
                                         <td>{{ viva.duration_minutes }} mins</td>
-                                        <td>{{ viva.location }}</td>
+                                        <td><span class="badge bg-light text-dark border">{{ viva.location or 'TBA' }}</span></td>
                                         <td>{{ viva.teacher.first_name }} {{ viva.teacher.last_name }}</td>
                                         <td>
                                             {% if viva.status == 'Scheduled' %}
@@ -209,20 +175,19 @@
                                             <span class="badge bg-success">{{ viva.status }}</span>
                                             {% elif viva.status == 'Cancelled' %}
                                             <span class="badge bg-danger">{{ viva.status }}</span>
+                                            {% else %}
+                                            <span class="badge bg-secondary">{{ viva.status }}</span>
                                             {% endif %}
                                         </td>
-                                        <td>
+                                        <td class="text-end">
                                             <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal"
-                                                data-bs-target="#viewVivaModal{{ viva.id }}">
+                                                data-bs-target="#viewVivaModal{{ viva.id }}" title="View Details">
                                                 <i class="bi bi-eye"></i>
                                             </button>
                                             {% if can_manage_viva %}
-                                            <form method="POST"
-                                                action="{{ url_for('admin_delete_viva', viva_id=viva.id) }}"
-                                                class="d-inline">
+                                            <form method="POST" action="{{ url_for('admin_delete_viva', viva_id=viva.id) }}" class="d-inline">
                                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                                <button type="submit" class="btn btn-sm btn-outline-danger"
-                                                    onclick="return confirm('Are you sure you want to delete this viva?')">
+                                                <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('Are you sure you want to delete this viva?')">
                                                     <i class="bi bi-trash"></i>
                                                 </button>
                                             </form>
@@ -234,8 +199,9 @@
                             </table>
                         </div>
                         {% else %}
-                        <div class="alert alert-info">
-                            <i class="bi bi-info-circle me-2"></i> No vivas scheduled yet.
+                        <div class="text-center py-5 text-muted">
+                            <i class="bi bi-calendar-x fs-1 d-block mb-2"></i>
+                            No vivas scheduled yet.
                         </div>
                         {% endif %}
                     </div>
@@ -246,16 +212,12 @@
 
     {% if can_manage_viva %}
     <!-- Schedule Viva Modal -->
-    <div class="modal fade" id="scheduleVivaModal" tabindex="-1" aria-labelledby="scheduleVivaModalLabel"
-        aria-hidden="true">
+    <div class="modal fade" id="scheduleVivaModal" tabindex="-1" aria-labelledby="scheduleVivaModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-lg">
             <div class="modal-content">
                 <div class="modal-header bg-primary text-white">
-                    <h5 class="modal-title" id="scheduleVivaModalLabel">
-                        <i class="bi bi-calendar-check me-2"></i>Schedule New Viva
-                    </h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
-                        aria-label="Close"></button>
+                    <h5 class="modal-title" id="scheduleVivaModalLabel"><i class="bi bi-calendar-check me-2"></i>Schedule New Viva</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <form action="{{ url_for('admin_schedule_viva') }}" method="POST">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -266,8 +228,7 @@
                                 <select class="form-select" id="group_id" name="group_id" required>
                                     <option value="">Select a project group</option>
                                     {% for group in groups %}
-                                    <option value="{{ group.id }}">{{ group.group_id }} - {{ group.project_title }}
-                                    </option>
+                                    <option value="{{ group.id }}">{{ group.group_id }} - {{ group.project_title }}</option>
                                     {% endfor %}
                                 </select>
                             </div>
@@ -276,8 +237,7 @@
                                 <select class="form-select" id="teacher_id" name="teacher_id" required>
                                     <option value="">Select an evaluator</option>
                                     {% for teacher in teachers %}
-                                    <option value="{{ teacher.id }}">{{ teacher.first_name }} {{ teacher.last_name }}
-                                        ({{ teacher.role }})</option>
+                                    <option value="{{ teacher.id }}">{{ teacher.first_name }} {{ teacher.last_name }} ({{ teacher.role }})</option>
                                     {% endfor %}
                                 </select>
                             </div>
@@ -285,22 +245,18 @@
                         <div class="row mb-3">
                             <div class="col-md-4">
                                 <label for="scheduled_date" class="form-label">Select Date</label>
-                                <input type="date" class="form-control" id="scheduled_date" name="scheduled_date"
-                                    min="{{ today }}" required>
+                                <input type="date" class="form-control" id="scheduled_date" name="scheduled_date" min="{{ today }}" required>
                             </div>
                             <div class="col-md-4">
                                 <label for="scheduled_time" class="form-label">Select Time</label>
-                                <input type="time" class="form-control" id="scheduled_time" name="scheduled_time"
-                                    required>
+                                <input type="time" class="form-control" id="scheduled_time" name="scheduled_time" required>
                                 <div class="form-text" id="availabilityMessage">
-                                    <i class="bi bi-info-circle"></i> Select a teacher and date to see available time
-                                    slots.
+                                    <i class="bi bi-info-circle"></i> Select an evaluator and date to check availability.
                                 </div>
                             </div>
                             <div class="col-md-4">
                                 <label for="duration_minutes" class="form-label">Duration (minutes)</label>
-                                <input type="number" class="form-control" id="duration_minutes" name="duration_minutes"
-                                    value="30" min="15" max="120" step="15" required>
+                                <input type="number" class="form-control" id="duration_minutes" name="duration_minutes" value="30" min="15" max="120" step="15" required>
                             </div>
                         </div>
                         <div class="row mb-3">
@@ -312,23 +268,16 @@
                                     <option value="{{ room.name }}">{{ room.name }}{% if room.capacity %} ({{ room.capacity }} seats){% endif %}</option>
                                     {% endfor %}
                                 </select>
-                                <div class="form-text">Only rooms added by admin are shown.</div>
                             </div>
                             <div class="col-md-6">
                                 <label for="notes" class="form-label">Notes (optional)</label>
                                 <textarea class="form-control" id="notes" name="notes" rows="1"></textarea>
                             </div>
                         </div>
-                        <div class="alert alert-info">
-                            <i class="bi bi-info-circle me-2"></i> Scheduling a viva will automatically send
-                            notifications to the evaluator and all students in the selected group.
-                        </div>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                        <button type="submit" class="btn btn-primary">
-                            <i class="bi bi-calendar-check me-2"></i>Schedule Viva
-                        </button>
+                        <button type="submit" class="btn btn-primary"><i class="bi bi-calendar-check me-2"></i>Schedule Viva</button>
                     </div>
                 </form>
             </div>
@@ -338,48 +287,24 @@
 
     <!-- View Viva Modals -->
     {% for viva in vivas %}
-    <div class="modal fade" id="viewVivaModal{{ viva.id }}" tabindex="-1"
-        aria-labelledby="viewVivaModalLabel{{ viva.id }}" aria-hidden="true">
+    <div class="modal fade" id="viewVivaModal{{ viva.id }}" tabindex="-1" aria-labelledby="viewVivaModalLabel{{ viva.id }}" aria-hidden="true">
         <div class="modal-dialog">
             <div class="modal-content">
-                <div class="modal-header bg-primary text-white">
-                    <h5 class="modal-title" id="viewVivaModalLabel{{ viva.id }}">
-                        <i class="bi bi-calendar-check me-2"></i>Viva Details
-                    </h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
-                        aria-label="Close"></button>
+                <div class="modal-header">
+                    <h5 class="modal-title" id="viewVivaModalLabel{{ viva.id }}"><i class="bi bi-calendar-check me-2 text-primary"></i>Viva Details — {{ viva.group.group_id }}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
-                    <div class="mb-3">
-                        <h6>Project Group</h6>
-                        <p>{{ viva.group.group_id }}</p>
+                    <div class="row g-2">
+                        <div class="col-12"><div class="p-2 rounded bg-light border"><div class="small text-muted">Project Title</div><div class="fw-semibold">{{ viva.group.project_title }}</div></div></div>
+                        <div class="col-6"><div class="p-2 rounded bg-light border"><div class="small text-muted">Date</div><div class="fw-semibold">{{ viva.scheduled_date.strftime('%d %b %Y') }}</div></div></div>
+                        <div class="col-6"><div class="p-2 rounded bg-light border"><div class="small text-muted">Time &amp; Duration</div><div class="fw-semibold">{{ viva.scheduled_time }} ({{ viva.duration_minutes }} mins)</div></div></div>
+                        <div class="col-6"><div class="p-2 rounded bg-light border"><div class="small text-muted">Room</div><div class="fw-semibold">{{ viva.location or 'TBA' }}</div></div></div>
+                        <div class="col-6"><div class="p-2 rounded bg-light border"><div class="small text-muted">Evaluator</div><div class="fw-semibold">{{ viva.teacher.first_name }} {{ viva.teacher.last_name }}</div></div></div>
+                        {% if viva.notes %}
+                        <div class="col-12"><div class="p-2 rounded bg-light border"><div class="small text-muted">Notes</div><div>{{ viva.notes }}</div></div></div>
+                        {% endif %}
                     </div>
-                    <div class="mb-3">
-                        <h6>Project Title</h6>
-                        <p>{{ viva.group.project_title }}</p>
-                    </div>
-                    <div class="mb-3">
-                        <h6>Date & Time</h6>
-                        <p>{{ viva.scheduled_date.strftime('%d-%m-%Y') }} at {{ viva.scheduled_time }}</p>
-                    </div>
-                    <div class="mb-3">
-                        <h6>Duration</h6>
-                        <p>{{ viva.duration_minutes }} minutes</p>
-                    </div>
-                    <div class="mb-3">
-                        <h6>Room</h6>
-                        <p>{{ viva.location }}</p>
-                    </div>
-                    <div class="mb-3">
-                        <h6>Evaluator</h6>
-                        <p>{{ viva.teacher.first_name }} {{ viva.teacher.last_name }}</p>
-                    </div>
-                    {% if viva.notes %}
-                    <div class="mb-3">
-                        <h6>Notes</h6>
-                        <p>{{ viva.notes }}</p>
-                    </div>
-                    {% endif %}
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
@@ -390,52 +315,68 @@
     {% endfor %}
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{{ url_for('static', filename='js/admin-ui.js') }}"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function () {
-            // Handle teacher and date selection to check availability
+            // Instant client-side viva filtering
+            const searchInput = document.getElementById('vivaSearchInput');
+            const statusFilter = document.getElementById('vivaStatusFilter');
+            const rows = document.querySelectorAll('.viva-row');
+            const countLabel = document.getElementById('vivaCountLabel');
+
+            function filterVivas() {
+                const q = (searchInput ? searchInput.value : '').trim().toLowerCase();
+                const status = statusFilter ? statusFilter.value : 'all';
+                let visible = 0;
+                rows.forEach(function (row) {
+                    const rowSearch = row.getAttribute('data-search') || '';
+                    const rowStatus = row.getAttribute('data-status') || '';
+                    const matchesSearch = !q || rowSearch.includes(q);
+                    const matchesStatus = status === 'all' || rowStatus === status;
+                    const show = matchesSearch && matchesStatus;
+                    row.style.display = show ? '' : 'none';
+                    if (show) visible++;
+                });
+                if (countLabel) {
+                    countLabel.textContent = 'Showing ' + visible + ' of ' + rows.length + ' vivas';
+                }
+            }
+            if (searchInput) searchInput.addEventListener('input', filterVivas);
+            if (statusFilter) statusFilter.addEventListener('change', filterVivas);
+
+            // Availability check for modal
             const teacherSelect = document.getElementById('teacher_id');
             const dateInput = document.getElementById('scheduled_date');
             const timeInput = document.getElementById('scheduled_time');
             const roomInput = document.getElementById('location');
             const availabilityMessage = document.getElementById('availabilityMessage');
-
-            if (!teacherSelect || !dateInput || !timeInput || !roomInput || !availabilityMessage) {
-                return;
-            }
-
-            function checkAvailability() {
-                const teacherId = teacherSelect.value;
-                const date = dateInput.value;
-                const roomName = roomInput.value;
-
-                if (teacherId && date) {
-                    availabilityMessage.innerHTML = '<i class="bi bi-hourglass-split"></i> Checking availability...';
-
-                    // Make an AJAX request to check availability
-                    fetch(`/api/check_availability?teacher_id=${teacherId}&date=${date}&room_id=${encodeURIComponent(roomName)}`)
-                        .then(response => response.json())
-                        .then(data => {
-                            if (data.error) {
-                                availabilityMessage.innerHTML = `<i class="bi bi-exclamation-triangle text-danger"></i> ${data.error}`;
-                                return;
-                            }
-
-                            if (data.available_slots && data.available_slots.length > 0) {
-                                availabilityMessage.innerHTML = `<i class="bi bi-check-circle text-success"></i> ${data.available_slots.length} available time slots found.`;
-                            } else {
-                                availabilityMessage.innerHTML = '<i class="bi bi-x-circle text-danger"></i> No available time slots found for this date.';
-                            }
-                        })
-                        .catch(error => {
-                            availabilityMessage.innerHTML = '<i class="bi bi-exclamation-triangle text-danger"></i> Error checking availability.';
-                            console.error('Error:', error);
-                        });
+            if (teacherSelect && dateInput && timeInput && roomInput && availabilityMessage) {
+                function checkAvailability() {
+                    const teacherId = teacherSelect.value;
+                    const date = dateInput.value;
+                    const roomName = roomInput.value;
+                    if (teacherId && date) {
+                        availabilityMessage.innerHTML = '<i class="bi bi-hourglass-split"></i> Checking availability...';
+                        fetch(`/api/check_availability?teacher_id=${teacherId}&date=${date}&room_id=${encodeURIComponent(roomName)}`)
+                            .then(r => r.json())
+                            .then(data => {
+                                if (data.error) {
+                                    availabilityMessage.innerHTML = `<i class="bi bi-exclamation-triangle text-danger"></i> ${data.error}`;
+                                } else if (data.available_slots && data.available_slots.length > 0) {
+                                    availabilityMessage.innerHTML = `<i class="bi bi-check-circle text-success"></i> ${data.available_slots.length} available time slots found.`;
+                                } else {
+                                    availabilityMessage.innerHTML = '<i class="bi bi-x-circle text-danger"></i> No available time slots found for this date.';
+                                }
+                            })
+                            .catch(() => {
+                                availabilityMessage.innerHTML = '<i class="bi bi-exclamation-triangle text-danger"></i> Error checking availability.';
+                            });
+                    }
                 }
+                teacherSelect.addEventListener('change', checkAvailability);
+                dateInput.addEventListener('change', checkAvailability);
+                roomInput.addEventListener('change', checkAvailability);
             }
-
-            teacherSelect.addEventListener('change', checkAvailability);
-            dateInput.addEventListener('change', checkAvailability);
-            roomInput.addEventListener('change', checkAvailability);
         });
     </script>
 </body>

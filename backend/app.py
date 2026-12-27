@@ -44,6 +44,9 @@ app = Flask(
     template_folder=os.path.join(BASE_DIR, 'frontend', 'templates'),
     static_folder=os.path.join(BASE_DIR, 'frontend', 'static')
 )
+if os.environ.get('VERCEL'):
+    from werkzeug.middleware.proxy_fix import ProxyFix
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
 # Read from environment in production; allow a dev-only fallback for local runs.
 _secret_key = os.environ.get('SECRET_KEY')
 _is_dev = app.debug or os.environ.get('FLASK_ENV') == 'development'
@@ -61,21 +64,22 @@ app.config['WTF_CSRF_TIME_LIMIT'] = 86400  # 24 hours
 csrf = CSRFProtect(app)
 
 # Determine preferred async mode for Socket.IO
-# Priority: eventlet > gevent > threading
+# Priority: eventlet > gevent > threading (always threading on Vercel serverless)
 async_mode = 'threading'
-try:
-    import eventlet
-    eventlet.monkey_patch()
-    async_mode = 'eventlet'
-    logging.info('✓ Using eventlet async_mode for SocketIO (production-recommended)')
-except ImportError:
+if not os.environ.get('VERCEL'):
     try:
-        from gevent import monkey
-        monkey.patch_all()
-        async_mode = 'gevent'
-        logging.info('✓ Using gevent async_mode for SocketIO')
+        import eventlet
+        eventlet.monkey_patch()
+        async_mode = 'eventlet'
+        logging.info('✓ Using eventlet async_mode for SocketIO (production-recommended)')
     except ImportError:
-        logging.warning('⚠ eventlet/gevent not installed; using threading async_mode (performance degraded)')
+        try:
+            from gevent import monkey
+            monkey.patch_all()
+            async_mode = 'gevent'
+            logging.info('✓ Using gevent async_mode for SocketIO')
+        except ImportError:
+            logging.warning('⚠ eventlet/gevent not installed; using threading async_mode (performance degraded)')
 
 # Production CORS configuration
 _is_production = os.environ.get('FLASK_ENV') == 'production'
@@ -133,10 +137,20 @@ if _database_url:
         except ImportError:
             if _database_url.startswith('postgresql://') and '+' not in _database_url.split('://')[0]:
                 _database_url = _database_url.replace('postgresql://', 'postgresql+pg8000://', 1)
+    # Strip query parameters unsupported by pg8000 (SSL is configured via ssl_context below)
+    if 'pg8000' in _database_url and '?' in _database_url:
+        from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
+        _parts = urlsplit(_database_url)
+        _unsupported = {'sslmode', 'channel_binding', 'supa', 'pgbouncer', 'connect_timeout'}
+        _filtered_qs = [(k, v) for k, v in parse_qsl(_parts.query) if k.lower() not in _unsupported]
+        _database_url = urlunsplit((_parts.scheme, _parts.netloc, _parts.path, urlencode(_filtered_qs), _parts.fragment))
     app.config['SQLALCHEMY_DATABASE_URI'] = _database_url
 elif os.environ.get('RENDER'):
     db_path = os.path.join(RENDER_DATA_DIR, 'fyp.db')
     app.config['SQLALCHEMY_DATABASE_URI'] = f'sqlite:///{db_path}'
+elif os.environ.get('VERCEL'):
+    _sqlite_path = '/tmp/fyp.db'
+    app.config['SQLALCHEMY_DATABASE_URI'] = f'sqlite:///{_sqlite_path}'
 else:
     # Use absolute path for SQLite so it's consistent regardless of working directory
     _sqlite_path = os.path.join(BACKEND_DIR, 'instance', 'fyp.db')
@@ -232,7 +246,10 @@ else:
     oauth = None
 
 # Create a directory for storing email files
-EMAIL_DIR = os.path.join(BACKEND_DIR, 'emails')
+if os.environ.get('VERCEL'):
+    EMAIL_DIR = '/tmp/emails'
+else:
+    EMAIL_DIR = os.path.join(BACKEND_DIR, 'emails')
 os.makedirs(EMAIL_DIR, exist_ok=True)
 
 # Helper function to send emails reliably
@@ -1898,15 +1915,42 @@ def dashboard_admin():
     except Exception:
         db_status = 'Error'
         db_ok = False
-    
+
+    storage_pct = 0
+    storage_used_gb = 0.0
+    storage_total_gb = 0.0
+    try:
+        import shutil
+        disk_target = UPLOAD_FOLDER if os.path.exists(UPLOAD_FOLDER) else BASE_DIR
+        usage = shutil.disk_usage(disk_target)
+        if usage.total > 0:
+            storage_pct = round((usage.used / usage.total) * 100)
+            storage_used_gb = round(usage.used / (1024 ** 3), 1)
+            storage_total_gb = round(usage.total / (1024 ** 3), 1)
+    except Exception:
+        storage_pct = 0
+
     non_admin_users = [u for u in all_users if u.role != 'admin']
+    viva_scheduled_count = Viva.query.filter_by(status='Scheduled').count()
+    viva_completed_count = Viva.query.filter_by(status='Completed').count()
+    viva_cancelled_count = Viva.query.filter_by(status='Cancelled').count()
+    pending_proposals_count = ProjectProposal.query.filter_by(status='Pending').count()
+    approved_proposals_count = ProjectProposal.query.filter_by(status='Approved').count()
+    rejected_proposals_count = ProjectProposal.query.filter_by(status='Rejected').count()
+
     system_status = {
         'db_status': db_status,
         'db_ok': db_ok,
         'total_users': len(non_admin_users),
         'total_groups': len(projects),
         'total_vivas': Viva.query.count(),
-        'pending_vivas': Viva.query.filter_by(status='Scheduled').count(),
+        'pending_vivas': viva_scheduled_count,
+        'storage_pct': storage_pct,
+        'storage_used_gb': storage_used_gb,
+        'storage_total_gb': storage_total_gb,
+        'mail_configured': not app.config.get('MAIL_SUPPRESS_SEND', True),
+        'total_submissions': Submission.query.count(),
+        'pending_proposals': pending_proposals_count,
     }
 
     # Dashboard timeline widgets
@@ -1914,9 +1958,8 @@ def dashboard_admin():
     upcoming_schedules = Viva.query.filter(
         Viva.status == 'Scheduled',
         Viva.scheduled_date >= today_date
-    ).order_by(Viva.scheduled_date.asc(), Viva.scheduled_time.asc()).limit(3).all()
+    ).order_by(Viva.scheduled_date.asc(), Viva.scheduled_time.asc()).limit(4).all()
 
-    pending_proposals_count = ProjectProposal.query.filter_by(status='Pending').count()
     recent_proposals = ProjectProposal.query.order_by(ProjectProposal.created_at.desc()).limit(2).all()
     recent_remarks_for_notifications = Remark.query.order_by(Remark.timestamp.desc()).limit(2).all()
 
@@ -1926,8 +1969,17 @@ def dashboard_admin():
             'icon': 'bi-file-earmark-text',
             'icon_class': 'primary',
             'title': f'{pending_proposals_count} project proposal(s) pending review',
-            'subtitle': 'Needs admin attention',
+            'subtitle': 'Needs coordinator/admin review',
             'time': 'Today'
+        })
+
+    if groups_without_supervisor_count > 0:
+        dashboard_notifications.append({
+            'icon': 'bi-person-exclamation',
+            'icon_class': 'warning',
+            'title': f'{groups_without_supervisor_count} group(s) need a supervisor',
+            'subtitle': 'Unassigned FYP groups',
+            'time': 'Action'
         })
 
     for proposal in recent_proposals:
@@ -1950,7 +2002,119 @@ def dashboard_admin():
             'time': remark.timestamp.strftime('%d %b %Y') if remark.timestamp else 'Recently'
         })
 
-    dashboard_notifications = dashboard_notifications[:3]
+    dashboard_notifications = dashboard_notifications[:4]
+
+    # Build rich Chart.js datasets for Admin Dashboard & Reports
+    day_dates = [(today_date - timedelta(days=offset)) for offset in range(6, -1, -1)]
+    day_labels = [d.strftime('%a %d') for d in day_dates]
+    day_index = {d: idx for idx, d in enumerate(day_dates)}
+
+    daily_logins_success = [0] * 7
+    daily_logins_failed = [0] * 7
+    recent_7d_attempts = LoginAttempt.query.filter(LoginAttempt.timestamp >= last_7_days).all()
+    for attempt in recent_7d_attempts:
+        if attempt.timestamp:
+            idx = day_index.get(attempt.timestamp.date())
+            if idx is not None:
+                if attempt.success:
+                    daily_logins_success[idx] += 1
+                else:
+                    daily_logins_failed[idx] += 1
+
+    daily_new_users = [0] * 7
+    for u in all_users:
+        if u.created_at:
+            idx = day_index.get(u.created_at.date())
+            if idx is not None:
+                daily_new_users[idx] += 1
+
+    daily_remarks = [0] * 7
+    for r in remarks:
+        if r.timestamp:
+            idx = day_index.get(r.timestamp.date())
+            if idx is not None:
+                daily_remarks[idx] += 1
+
+    dept_stats = {}
+    for u in non_admin_users:
+        dept = (u.department or 'Unassigned').strip()
+        if dept not in dept_stats:
+            dept_stats[dept] = {'users': 0, 'projects': 0}
+        dept_stats[dept]['users'] += 1
+    for g in groups:
+        dept = (g.supervisor.department.strip() if g.supervisor and g.supervisor.department else 'Unassigned')
+        if dept not in dept_stats:
+            dept_stats[dept] = {'users': 0, 'projects': 0}
+        dept_stats[dept]['projects'] += 1
+    sorted_depts = sorted(dept_stats.items(), key=lambda item: (item[1]['projects'] + item[1]['users']), reverse=True)[:7]
+
+    progress_buckets = [0, 0, 0, 0]  # 0-25, 26-50, 51-75, 76-100
+    for g in groups:
+        prog = g.details.progress if getattr(g, 'details', None) and g.details.progress is not None else 0
+        if prog <= 25:
+            progress_buckets[0] += 1
+        elif prog <= 50:
+            progress_buckets[1] += 1
+        elif prog <= 75:
+            progress_buckets[2] += 1
+        else:
+            progress_buckets[3] += 1
+
+    admin_chart_data = {
+        'activity': {
+            'labels': day_labels,
+            'logins_success': daily_logins_success,
+            'logins_failed': daily_logins_failed,
+            'new_users': daily_new_users,
+            'remarks': daily_remarks,
+        },
+        'project_statuses': {
+            'labels': ['Pending', 'Accepted', 'Conditionally Accepted', 'Deferred', 'Completed'],
+            'values': [pending_count, accepted_count, conditional_count, deferred_count, completed],
+        },
+        'user_roles': {
+            'labels': ['Students', 'Supervisors', 'Coordinators'],
+            'values': [len(all_students), len(supervisors), len(teachers)],
+        },
+        'departments': {
+            'labels': [d[0] for d in sorted_depts],
+            'projects': [d[1]['projects'] for d in sorted_depts],
+            'users': [d[1]['users'] for d in sorted_depts],
+        },
+        'progress_buckets': {
+            'labels': ['0–25%', '26–50%', '51–75%', '76–100%'],
+            'values': progress_buckets,
+        },
+        'vivas': {
+            'labels': ['Scheduled', 'Completed', 'Cancelled'],
+            'values': [viva_scheduled_count, viva_completed_count, viva_cancelled_count],
+        },
+        'proposals': {
+            'labels': ['Pending', 'Approved', 'Rejected'],
+            'values': [pending_proposals_count, approved_proposals_count, rejected_proposals_count],
+        },
+    }
+
+    # Load persisted admin UI settings if present
+    admin_settings = {
+        'systemName': 'FYP Management System',
+        'timezone': 'UTC',
+        'smtpServer': app.config.get('MAIL_SERVER', ''),
+        'smtpPort': app.config.get('MAIL_PORT', 587),
+        'smtpUsername': app.config.get('MAIL_USERNAME') or '',
+        'emailFrom': app.config.get('MAIL_DEFAULT_SENDER') or '',
+        'sessionTimeout': 60,
+        'loginAttempts': 5,
+    }
+    try:
+        settings_file = os.path.join(BACKEND_DIR, 'instance', 'admin_settings.json')
+        if os.path.exists(settings_file):
+            with open(settings_file, 'r', encoding='utf-8') as sf:
+                saved_settings = json.load(sf)
+                if isinstance(saved_settings, dict):
+                    admin_settings.update(saved_settings)
+    except Exception:
+        pass
 
     # Trends calculation: compare last 7 days vs the 7 days before that (days 8-14)
     def calculate_trend(current_period, previous_period):
@@ -2012,6 +2176,7 @@ def dashboard_admin():
                           users=users,
                           pagination=users_paginated,
                           students=students,
+                          all_students_count=len(all_students),
                           teachers=teachers,
                           supervisors=supervisors,
                           admins=admins,
@@ -2049,6 +2214,8 @@ def dashboard_admin():
                           dashboard_notifications=dashboard_notifications,
                           dashboard_now=dt.datetime.now(),
                           system_status=system_status,
+                          admin_chart_data=admin_chart_data,
+                          admin_settings=admin_settings,
                           teacher_usernames=TeacherUsername.query.order_by(TeacherUsername.created_at.desc()).all(),
                           resources=Resource.query.order_by(Resource.created_at.desc()).all())
 
@@ -4387,16 +4554,34 @@ def admin_save_settings():
     if current_user.role != "admin":
         flash("Access denied.")
         return redirect(url_for('index'))
-    
-    # Process general settings
-    system_name = request.form.get('systemName')
-    timezone = request.form.get('timezone')
-    date_format = request.form.get('dateFormat')
-    
-    # In a real app, you would save these settings to the database or a config file
-    # For now, we'll just show a success message
-    flash('System settings updated successfully', 'success')
-    return redirect(url_for('dashboard'))
+
+    settings_file = os.path.join(BACKEND_DIR, 'instance', 'admin_settings.json')
+    existing_settings = {}
+    try:
+        if os.path.exists(settings_file):
+            with open(settings_file, 'r', encoding='utf-8') as sf:
+                existing_settings = json.load(sf) or {}
+    except Exception:
+        existing_settings = {}
+
+    allowed_fields = (
+        'systemName', 'timezone', 'dateFormat',
+        'smtpServer', 'smtpPort', 'smtpUsername', 'emailFrom',
+        'sessionTimeout', 'loginAttempts'
+    )
+    for field in allowed_fields:
+        if field in request.form:
+            existing_settings[field] = request.form.get(field, '').strip()
+
+    try:
+        os.makedirs(os.path.dirname(settings_file), exist_ok=True)
+        with open(settings_file, 'w', encoding='utf-8') as sf:
+            json.dump(existing_settings, sf, indent=2)
+    except Exception as e:
+        logging.warning(f"Could not persist admin_settings.json: {e}")
+
+    flash('System settings updated successfully.', 'success')
+    return redirect(url_for('dashboard_admin') + '#settings')
 
 # ============================================
 # BACKUP & RESTORE
@@ -6820,32 +7005,76 @@ def login_activity():
         flash('Access denied', 'danger')
         return redirect(url_for('dashboard'))
     
-    # Get login activity statistics
+    # Get login activity statistics and filters
     page = request.args.get('page', 1, type=int)
     per_page = 20
-    
-    # Get all login attempts
-    login_attempts = LoginAttempt.query.order_by(LoginAttempt.timestamp.desc()).paginate(page=page, per_page=per_page, error_out=False)
+    search_query = request.args.get('search', '').strip()
+    status_filter = request.args.get('status', 'all').strip()
+
+    query = LoginAttempt.query
+    if search_query:
+        term = f"%{search_query}%"
+        query = query.filter(
+            db.or_(
+                LoginAttempt.email.ilike(term),
+                LoginAttempt.ip_address.ilike(term)
+            )
+        )
+    if status_filter == 'success':
+        query = query.filter(LoginAttempt.success == True)
+    elif status_filter == 'failed':
+        query = query.filter(LoginAttempt.success == False)
+
+    # Get paginated login attempts
+    login_attempts = query.order_by(LoginAttempt.timestamp.desc()).paginate(page=page, per_page=per_page, error_out=False)
     
     # Get statistics
     total_logins = LoginAttempt.query.filter_by(success=True).count()
     total_failed = LoginAttempt.query.filter_by(success=False).count()
     unique_users = db.session.query(LoginAttempt.email).distinct().count()
     
-    # Last 24 hours
+    # Last 24 hours & 7-day chart breakdown
     from datetime import datetime, timedelta
-    last_24h = datetime.now() - timedelta(hours=24)
+    now_dt = datetime.utcnow()
+    last_24h = now_dt - timedelta(hours=24)
     logins_24h = LoginAttempt.query.filter(
         LoginAttempt.success == True,
         LoginAttempt.timestamp >= last_24h
     ).count()
+
+    today_d = now_dt.date()
+    day_dates = [(today_d - timedelta(days=offset)) for offset in range(6, -1, -1)]
+    day_labels = [d.strftime('%a %d') for d in day_dates]
+    day_idx = {d: idx for idx, d in enumerate(day_dates)}
+    chart_success = [0] * 7
+    chart_failed = [0] * 7
+    last_7d = now_dt - timedelta(days=7)
+    for attempt in LoginAttempt.query.filter(LoginAttempt.timestamp >= last_7d).all():
+        if attempt.timestamp:
+            idx = day_idx.get(attempt.timestamp.date())
+            if idx is not None:
+                if attempt.success:
+                    chart_success[idx] += 1
+                else:
+                    chart_failed[idx] += 1
+
+    login_chart_data = {
+        'labels': day_labels,
+        'success': chart_success,
+        'failed': chart_failed,
+        'total_success': total_logins,
+        'total_failed': total_failed,
+    }
     
     return render_template('login_activity.html',
                           login_attempts=login_attempts,
                           total_logins=total_logins,
                           total_failed=total_failed,
                           unique_users=unique_users,
-                          logins_24h=logins_24h)
+                          logins_24h=logins_24h,
+                          search_query=search_query,
+                          status_filter=status_filter,
+                          login_chart_data=login_chart_data)
 
 def recreate_tables():
     """Drop and recreate all tables."""
@@ -6896,7 +7125,8 @@ def ensure_project_proposal_columns():
                     conn.execute(text(f'ALTER TABLE "project_proposal" ADD COLUMN {col_name} {col_type}'))
         else:
             for col_name, col_type in required_columns.items():
-                conn.execute(text(f'ALTER TABLE "project_proposal" ADD COLUMN IF NOT EXISTS {col_name} {col_type}'))
+                pg_col_type = 'TIMESTAMP' if col_type == 'DATETIME' else col_type
+                conn.execute(text(f'ALTER TABLE "project_proposal" ADD COLUMN IF NOT EXISTS {col_name} {pg_col_type}'))
 
 
 def ensure_assigned_work_columns():

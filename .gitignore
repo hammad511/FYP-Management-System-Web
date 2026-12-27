@@ -33,3 +33,5 @@ node_modules/
 # Local DB files
 *.db
 backend/fyp.db
+.vercel
+.env*

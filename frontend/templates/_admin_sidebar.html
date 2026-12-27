@@ -1,0 +1,81 @@
+<!-- Shared Sidebar for Admin Subpages -->
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
+<div class="col-lg-2 sidebar" id="sidebarNav">
+    <div class="d-flex flex-column">
+        <div class="sidebar-group-label">Overview</div>
+        <ul class="nav nav-pills flex-column">
+            <li class="nav-item">
+                <a href="{{ url_for('dashboard_admin') }}" class="nav-link">
+                    <i class="bi bi-grid-1x2"></i><span>Dashboard</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="{{ url_for('dashboard_admin') }}#reports" class="nav-link">
+                    <i class="bi bi-bar-chart-line"></i><span>Reports &amp; Analytics</span>
+                </a>
+            </li>
+        </ul>
+
+        <div class="sidebar-group-label">Management</div>
+        <ul class="nav nav-pills flex-column">
+            <li class="nav-item">
+                <a href="{{ url_for('dashboard_admin') }}#users" class="nav-link {% if active_page == 'user_profile' %}active{% endif %}">
+                    <i class="bi bi-people"></i><span>Users</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="{{ url_for('dashboard_admin') }}#group-projects" class="nav-link">
+                    <i class="bi bi-folder2-open"></i><span>Projects</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="{{ url_for('dashboard_admin') }}#groups" class="nav-link">
+                    <i class="bi bi-diagram-3"></i><span>Groups</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="{{ url_for('dashboard_admin') }}#resources" class="nav-link">
+                    <i class="bi bi-journal-text"></i><span>Resources</span>
+                </a>
+            </li>
+        </ul>
+
+        <div class="sidebar-group-label">Scheduling</div>
+        <ul class="nav nav-pills flex-column">
+            <li class="nav-item">
+                <a class="nav-link {% if active_page == 'scheduling' %}active{% endif %}" href="{{ url_for('admin_scheduling') }}">
+                    <i class="bi bi-calendar-week"></i><span>Academic Schedule</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {% if active_page == 'viva' %}active{% endif %}" href="{{ url_for('admin_viva_scheduling') }}">
+                    <i class="bi bi-calendar-check"></i><span>Viva Scheduling</span>
+                </a>
+            </li>
+        </ul>
+
+        <div class="sidebar-group-label">Security &amp; System</div>
+        <ul class="nav nav-pills flex-column">
+            <li class="nav-item">
+                <a class="nav-link {% if active_page == 'login_activity' %}active{% endif %}" href="{{ url_for('login_activity') }}">
+                    <i class="bi bi-shield-exclamation"></i><span>Login Monitor</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="{{ url_for('dashboard_admin') }}#settings" class="nav-link">
+                    <i class="bi bi-gear"></i><span>Settings</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {% if active_page == 'profile' %}active{% endif %}" href="{{ url_for('admin_profile') }}">
+                    <i class="bi bi-person-badge"></i><span>Admin Profile</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {% if active_page == 'db' %}active{% endif %}" href="{{ url_for('admin_db') }}">
+                    <i class="bi bi-database"></i><span>Database Directory</span>
+                </a>
+            </li>
+        </ul>
+    </div>
+</div>
