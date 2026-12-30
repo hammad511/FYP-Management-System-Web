@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en" data-tab-auth-loader="1">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Signed Out - FYP Management System</title>
+</head>
+<body>
+    <script>
+        (function () {
+            'use strict';
+            try {
+                var token = window.sessionStorage.getItem('fyp_auth_token');
+                window.sessionStorage.removeItem('fyp_auth_token');
+                window.sessionStorage.removeItem('fyp_auth_user');
+                window.sessionStorage.removeItem('__fyp_pending_html');
+                window.sessionStorage.removeItem('__fyp_pending_url');
+                window.sessionStorage.removeItem('rememberedEmail');
+                if (token && window.fetch) {
+                    window.fetch('/logout', {
+                        method: 'POST',
+                        headers: {
+                            'Authorization': 'Bearer ' + token,
+                            'X-CSRFToken': {{ csrf_token() | tojson }},
+                            'Accept': 'application/json',
+                            'X-Requested-With': 'fetch'
+                        },
+                        keepalive: true
+                    }).catch(function () {});
+                }
+            } catch (e) {}
+            window.location.replace({{ redirect_url | tojson }});
+        })();
+    </script>
+</body>
+</html>

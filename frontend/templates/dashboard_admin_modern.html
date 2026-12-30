@@ -2238,7 +2238,11 @@
                     const button = this;
                     button.disabled = true;
                     button.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Generating...';
-                    window.location.href = url;
+                    if (window.FypAuth && typeof window.FypAuth.download === 'function') {
+                        window.FypAuth.download(url);
+                    } else {
+                        window.location.href = url;
+                    }
                     setTimeout(function() {
                         button.disabled = false;
                         button.innerHTML = originalText;

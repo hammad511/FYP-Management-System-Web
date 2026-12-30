@@ -106,12 +106,38 @@ document.addEventListener('DOMContentLoaded', () => {
         el.addEventListener('input', () => clearError(el));
     });
 
-    /* ── Form submit: full validate + loading spinner ── */
+    /* ── Form submit: full validate + per-tab JSON login (sessionStorage) ── */
     const form = document.querySelector('.auth-form');
     const btn  = form?.querySelector('.btn-auth');
 
+    function showAuthBanner(message, category = 'danger') {
+        const container = document.getElementById('authErrorContainer') || form?.parentElement;
+        if (!container) return;
+        const existing = container.querySelector('.auth-alert.dynamic-auth-alert');
+        if (existing) existing.remove();
+
+        const alertEl = document.createElement('div');
+        alertEl.className = `auth-alert ${category} dynamic-auth-alert`;
+        const iconCls = category === 'success'
+            ? 'bi-check-circle-fill'
+            : (category === 'danger' ? 'bi-exclamation-triangle-fill' : 'bi-info-circle-fill');
+        const icon = document.createElement('i');
+        icon.className = `bi ${iconCls}`;
+        const span = document.createElement('span');
+        span.textContent = message;
+        alertEl.appendChild(icon);
+        alertEl.appendChild(span);
+
+        if (container.id === 'authErrorContainer') {
+            container.innerHTML = '';
+            container.appendChild(alertEl);
+        } else {
+            container.insertBefore(alertEl, form);
+        }
+    }
+
     if (form && btn) {
-        form.addEventListener('submit', e => {
+        form.addEventListener('submit', async e => {
             let hasErr = false;
 
             form.querySelectorAll('input[required]:not([type=hidden]), select[required]').forEach(el => {
@@ -134,6 +160,68 @@ document.addEventListener('DOMContentLoaded', () => {
             });
 
             if (hasErr) { e.preventDefault(); return; }
+
+            // Intercept login form to authenticate via JSON and store Bearer token in sessionStorage
+            if (form.getAttribute('data-auth-login-form') === '1') {
+                e.preventDefault();
+                btn.classList.add('loading');
+                btn.disabled = true;
+
+                try {
+                    const email = (form.querySelector('[name="email"]')?.value || '').trim();
+                    const password = form.querySelector('[name="password"]')?.value || '';
+                    const role = (form.querySelector('[name="role"]')?.value || '').trim();
+                    const rememberMe = Boolean(form.querySelector('[name="rememberMe"]')?.checked);
+                    const csrfToken = form.querySelector('input[name="csrf_token"]')?.value
+                        || (window.FypAuth ? window.FypAuth.getCsrfToken() : '');
+                    const urlParams = new URLSearchParams(window.location.search);
+                    const nextParam = urlParams.get('next') || '';
+
+                    const response = await fetch(form.getAttribute('action') || '/login', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-Requested-With': 'fetch',
+                            'X-CSRFToken': csrfToken,
+                            'X-Skip-Auth-Clear': '1'
+                        },
+                        body: JSON.stringify({
+                            email,
+                            password,
+                            role,
+                            rememberMe,
+                            next: nextParam
+                        })
+                    });
+
+                    const data = await response.json().catch(() => ({}));
+                    if (!response.ok || !data.success || !data.token) {
+                        showAuthBanner(data.error || 'Invalid email or password', 'danger');
+                        btn.classList.remove('loading');
+                        btn.disabled = false;
+                        return;
+                    }
+
+                    // Store auth token and user strictly in THIS tab's sessionStorage
+                    if (window.FypAuth) {
+                        window.FypAuth.setSession(data.token, data.user);
+                    } else {
+                        sessionStorage.setItem('fyp_auth_token', data.token);
+                        if (data.user) {
+                            sessionStorage.setItem('fyp_auth_user', JSON.stringify(data.user));
+                        }
+                    }
+
+                    window.location.assign(data.redirect || '/dashboard');
+                } catch (err) {
+                    console.error('[Auth] Login request failed:', err);
+                    showAuthBanner('Unable to sign in right now. Please try again.', 'danger');
+                    btn.classList.remove('loading');
+                    btn.disabled = false;
+                }
+                return;
+            }
 
             btn.classList.add('loading');
             setTimeout(() => btn.classList.remove('loading'), 6000);

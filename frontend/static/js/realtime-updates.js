@@ -21,17 +21,37 @@ class RealtimeUpdates {
     }
 
     /**
-     * Initialize WebSocket connection
+     * Read this tab's isolated auth token from sessionStorage
+     */
+    getAuthToken() {
+        if (window.FypAuth && typeof window.FypAuth.getToken === 'function') {
+            return window.FypAuth.getToken();
+        }
+        try {
+            return window.sessionStorage.getItem('fyp_auth_token');
+        } catch (e) {
+            return null;
+        }
+    }
+
+    /**
+     * Initialize WebSocket connection using per-tab Bearer token
      */
     init() {
         try {
-            // Connect to SocketIO server
-            this.socket = io({
+            const token = this.getAuthToken();
+            const ioOptions = {
                 reconnection: true,
                 reconnectionDelay: this.reconnectDelay,
                 reconnectionDelayMax: 5000,
                 reconnectionAttempts: this.maxReconnectAttempts
-            });
+            };
+            if (token) {
+                ioOptions.auth = { token };
+                ioOptions.extraHeaders = { Authorization: `Bearer ${token}` };
+            }
+            // Connect to SocketIO server
+            this.socket = io(ioOptions);
 
             // Set up event listeners
             this.setupEventListeners();
@@ -168,11 +188,16 @@ class RealtimeUpdates {
     }
 
     /**
-     * Fetch dashboard update data via HTTP fallback
+     * Fetch dashboard update data via HTTP fallback using per-tab Authorization header
      */
     async fetchDashboardFallback() {
         try {
-            const response = await fetch('/dashboard/update_data', { credentials: 'same-origin' });
+            const token = this.getAuthToken();
+            const headers = { 'Accept': 'application/json' };
+            if (token) {
+                headers['Authorization'] = `Bearer ${token}`;
+            }
+            const response = await fetch('/dashboard/update_data', { headers });
             if (!response.ok) {
                 throw new Error(`Fallback fetch failed: ${response.status}`);
             }

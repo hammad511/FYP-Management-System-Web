@@ -400,7 +400,11 @@
         }
         
         function exportUsers() {
-            window.location.href = '/admin/export_users';
+            if (window.FypAuth && typeof window.FypAuth.download === 'function') {
+                window.FypAuth.download('/admin/export_users');
+            } else {
+                window.location.href = '/admin/export_users';
+            }
         }
         
         function refreshUsers() {

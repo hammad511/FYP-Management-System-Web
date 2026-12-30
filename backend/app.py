@@ -1,16 +1,36 @@
-from flask import Flask, render_template, request, redirect, url_for, flash, session, jsonify, send_from_directory
+from flask import Flask, render_template, request, redirect, url_for, flash, session, jsonify, send_from_directory, g, make_response
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import LoginManager, UserMixin, login_user, login_required, logout_user, current_user
-from flask_wtf.csrf import CSRFProtect, CSRFError
+from flask_wtf.csrf import CSRFProtect, CSRFError, generate_csrf
 from flask_socketio import SocketIO, emit, join_room, leave_room
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
 import os
+import time
 from functools import wraps
 import secrets
 import datetime
 from datetime import timedelta
 from urllib.parse import urlparse
+
+try:
+    from .session_security import (
+        encode_auth_token,
+        decode_auth_token,
+        extract_bearer_token,
+        TAB_SESSION_DEFAULT_HOURS,
+        TAB_SESSION_REMEMBER_HOURS,
+        TAB_SESSION_IDLE_MINUTES,
+    )
+except ImportError:
+    from session_security import (
+        encode_auth_token,
+        decode_auth_token,
+        extract_bearer_token,
+        TAB_SESSION_DEFAULT_HOURS,
+        TAB_SESSION_REMEMBER_HOURS,
+        TAB_SESSION_IDLE_MINUTES,
+    )
 try:
     from flask_mail import Mail, Message
 except ImportError:
@@ -358,6 +378,10 @@ else:
 login_manager = LoginManager()
 login_manager.init_app(app)
 login_manager.login_view = 'login'
+# Disable shared-cookie session protection and remember-me cookies so Flask-Login
+# always delegates straight to request_loader (Authorization: Bearer <token>).
+login_manager.session_protection = None
+app.config['REMEMBER_COOKIE_NAME'] = '__disabled_remember_cookie__'
 
 # Register secure admin routes blueprint (if present)
 try:
@@ -432,6 +456,28 @@ class LoginAttempt(db.Model):
     
     def __repr__(self):
         return f"<LoginAttempt {self.email} at {self.timestamp}>"
+
+
+class TabSession(db.Model):
+    """Per-tab isolated authentication session backed by Bearer JWT (never shared cookies)."""
+    __tablename__ = 'tab_session'
+    id = db.Column(db.Integer, primary_key=True)
+    jti = db.Column(db.String(64), unique=True, nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='CASCADE'), nullable=False, index=True)
+    role = db.Column(db.String(20), nullable=False)
+    remember = db.Column(db.Boolean, default=False, nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.datetime.utcnow, nullable=False)
+    last_seen_at = db.Column(db.DateTime, default=datetime.datetime.utcnow, nullable=False)
+    expires_at = db.Column(db.DateTime, nullable=False, index=True)
+    revoked = db.Column(db.Boolean, default=False, nullable=False)
+    admin_reauth_at = db.Column(db.DateTime, nullable=True)
+    ip_address = db.Column(db.String(64))
+    user_agent = db.Column(db.String(255))
+
+    user = db.relationship('User', backref=db.backref('tab_sessions', lazy='dynamic', cascade='all, delete-orphan'))
+
+    def __repr__(self):
+        return f"<TabSession {self.jti[:8]} user={self.user_id} revoked={self.revoked}>"
 
 class StudentGroup(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -938,60 +984,363 @@ def verify_data_integrity():
     
     return issues
 
+# ==================== Per-Tab Bearer Token Auth Helpers ====================
+
+_LEGACY_AUTH_SESSION_KEYS = ('_user_id', '_fresh', '_id', '_remember', '_remember_seconds', 'admin_reauth_time')
+_API_ONLY_PREFIXES = ('/api/', '/dashboard/update_data', '/admin/group_members/', '/admin/check-data-integrity')
+_socket_tab_sessions = {}
+
+
+def _get_role_dashboard_url(user):
+    """Return the canonical dashboard URL for a user's role."""
+    if not user:
+        return url_for('index')
+    if user.role == 'admin':
+        return url_for('dashboard_admin')
+    if user.role in ('cordinator', 'teacher'):
+        return url_for('dashboard_cordinator')
+    if user.role == 'supervisor':
+        return url_for('dashboard_supervisor')
+    if user.role == 'student':
+        return url_for('dashboard_student')
+    return url_for('index')
+
+
+def _serialize_auth_user(user):
+    return {
+        'id': user.id,
+        'email': user.email,
+        'first_name': user.first_name,
+        'last_name': user.last_name,
+        'role': user.role,
+        'department': user.department,
+    }
+
+
+def _expects_json_response(req=None):
+    req = req or request
+    if req.is_json:
+        return True
+    if req.headers.get('X-Tab-Auth-Load') == '1' or req.headers.get('X-Tab-Auth-Form') == '1':
+        return False
+    if req.headers.get('X-Requested-With') in ('XMLHttpRequest', 'fetch'):
+        return True
+    accept = (req.headers.get('Accept') or '').lower()
+    if 'application/json' in accept and 'text/html' not in accept:
+        return True
+    if req.path.startswith(_API_ONLY_PREFIXES):
+        return True
+    return False
+
+
+def create_tab_session_token(user, remember=False, ip_address=None, user_agent=None):
+    """
+    Create an isolated per-tab TabSession record and return (jwt_token, tab_session).
+    Does NOT write any authentication cookie.
+    """
+    now = datetime.datetime.utcnow()
+    lifetime_hours = TAB_SESSION_REMEMBER_HOURS if remember else TAB_SESSION_DEFAULT_HOURS
+    expires_at = now + timedelta(hours=lifetime_hours)
+    jti = secrets.token_hex(24)
+
+    tab_session = TabSession(
+        jti=jti,
+        user_id=user.id,
+        role=user.role,
+        remember=bool(remember),
+        created_at=now,
+        last_seen_at=now,
+        expires_at=expires_at,
+        revoked=False,
+        ip_address=(ip_address or '')[:64],
+        user_agent=(user_agent or '')[:255],
+    )
+    db.session.add(tab_session)
+    db.session.commit()
+
+    now_ts = int(time.time())
+    exp_ts = now_ts + int(lifetime_hours * 3600)
+    payload = {
+        'sub': str(user.id),
+        'jti': jti,
+        'role': user.role,
+        'email': user.email,
+        'iat': now_ts,
+        'exp': exp_ts,
+    }
+    token = encode_auth_token(payload, app.config['SECRET_KEY'])
+    return token, tab_session
+
+
+def verify_tab_session_token(token, attach_to_g=True):
+    """
+    Verify a per-tab Bearer JWT against signature, expiration, active TabSession
+    row (not revoked, not idle-timed-out), and current User role.
+    """
+    if not token:
+        return None
+
+    payload = decode_auth_token(token, app.config['SECRET_KEY'])
+    if not payload:
+        return None
+
+    jti = payload.get('jti')
+    sub = payload.get('sub')
+    if not jti or not sub:
+        return None
+
+    try:
+        user_id = int(sub)
+    except (TypeError, ValueError):
+        return None
+
+    tab_session = TabSession.query.filter_by(jti=jti, user_id=user_id).first()
+    if not tab_session or tab_session.revoked:
+        return None
+
+    now = datetime.datetime.utcnow()
+    if tab_session.expires_at <= now:
+        tab_session.revoked = True
+        db.session.commit()
+        return None
+
+    # Enforce idle timeout on non-remembered sessions (preserving session_security checks)
+    if not tab_session.remember and TAB_SESSION_IDLE_MINUTES > 0:
+        if now - tab_session.last_seen_at > timedelta(minutes=TAB_SESSION_IDLE_MINUTES):
+            tab_session.revoked = True
+            db.session.commit()
+            return None
+
+    user = db.session.get(User, user_id)
+    if not user:
+        return None
+
+    # Reject token if user's role changed since session creation
+    user_role_norm = 'cordinator' if user.role == 'teacher' else user.role
+    session_role_norm = 'cordinator' if tab_session.role == 'teacher' else tab_session.role
+    if user_role_norm != session_role_norm:
+        tab_session.revoked = True
+        db.session.commit()
+        return None
+
+    # Throttle last_seen_at DB update to once per 60s to avoid write contention
+    if (now - tab_session.last_seen_at) > timedelta(seconds=60):
+        try:
+            tab_session.last_seen_at = now
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+
+    if attach_to_g:
+        g.tab_session = tab_session
+        g.auth_token_payload = payload
+        g.current_tab_user = user
+
+    return user
+
+
+def revoke_tab_session(token):
+    """Revoke ONLY the TabSession identified by `token`, leaving all other tabs intact."""
+    if not token:
+        return False
+    payload = decode_auth_token(token, app.config['SECRET_KEY'])
+    if not payload or not payload.get('jti'):
+        return False
+    tab_session = TabSession.query.filter_by(jti=payload['jti']).first()
+    if tab_session and not tab_session.revoked:
+        tab_session.revoked = True
+        db.session.commit()
+        return True
+    return False
+
+
+@app.before_request
+def authenticate_tab_session():
+    """
+    Auth middleware:
+    1. Strip any legacy cookie-based Flask-Login markers so shared cookies can never
+       authenticate or overwrite another tab (preserving csrf_token and _flashes).
+    2. Read and verify Authorization: Bearer <token> first and cache on flask.g.
+    """
+    for legacy_key in _LEGACY_AUTH_SESSION_KEYS:
+        if legacy_key in session:
+            session.pop(legacy_key, None)
+
+    g.tab_session = None
+    g.auth_token_payload = None
+    g.current_tab_user = None
+    g.auth_token_invalid = False
+    g._tab_auth_checked = True
+
+    token = extract_bearer_token(request)
+    if token:
+        user = verify_tab_session_token(token, attach_to_g=True)
+        if user is None:
+            g.auth_token_invalid = True
+            g._login_user = login_manager.anonymous_user()
+        else:
+            g._login_user = user
+    else:
+        g._login_user = login_manager.anonymous_user()
+
+
 @app.after_request
 def add_auth_no_cache_headers(response):
-    """Prevent browser back-button cache (bfcache) on login and protected views."""
+    """
+    1. Prevent browser back-button cache (bfcache) on login and protected views.
+    2. Convert form redirects for X-Tab-Auth-Form requests into JSON redirects so
+       the browser navigates in a fresh clean window with per-tab Bearer auth.
+    3. Auto-inject CSRF meta tag and tab-auth.js into HTML pages so every page
+       automatically attaches Authorization: Bearer <token> from sessionStorage.
+    """
     protected_prefixes = ('/login', '/logout', '/dashboard', '/admin', '/profile', '/coordinator', '/supervisor', '/student')
     if request.path.startswith(protected_prefixes):
         response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
         response.headers['Pragma'] = 'no-cache'
         response.headers['Expires'] = '0'
+
+    # Strip any accidental Flask-Login remember_token cookie
+    if request.cookies.get('remember_token') and request.path in ('/login', '/logout', '/authorize'):
+        response.delete_cookie('remember_token')
+
+    # Convert server redirects on intercepted per-tab form POSTs into JSON redirects
+    if (
+        request.headers.get('X-Tab-Auth-Form') == '1'
+        and response.status_code in (301, 302, 303, 307, 308)
+        and response.headers.get('Location')
+    ):
+        target_location = response.headers.get('Location')
+        set_cookies = response.headers.getlist('Set-Cookie')
+        json_resp = make_response(jsonify({'tab_redirect': target_location}), 200)
+        for cookie_val in set_cookies:
+            json_resp.headers.add('Set-Cookie', cookie_val)
+        json_resp.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+        return json_resp
+
+    # Auto-inject per-tab auth client and CSRF meta tag into rendered HTML pages
+    content_type = (response.content_type or '').lower()
+    if (
+        'text/html' in content_type
+        and not response.direct_passthrough
+        and response.status_code < 500
+    ):
+        try:
+            body = response.get_data(as_text=True)
+            if 'data-tab-auth-loader="1"' not in body and 'tab-auth.js' not in body:
+                csrf_val = generate_csrf()
+                inject_parts = []
+                if 'name="csrf-token"' not in body:
+                    inject_parts.append(f'<meta name="csrf-token" content="{csrf_val}">')
+                inject_parts.append('<script src="/static/js/tab-auth.js"></script>')
+                snippet = '\n    '.join(inject_parts) + '\n'
+                lower_body = body.lower()
+                head_idx = lower_body.find('</head>')
+                if head_idx != -1:
+                    body = body[:head_idx] + snippet + body[head_idx:]
+                else:
+                    body_idx = lower_body.rfind('</body>')
+                    if body_idx != -1:
+                        body = body[:body_idx] + snippet + body[body_idx:]
+                    else:
+                        body = body + snippet
+                response.set_data(body)
+        except Exception as inject_err:
+            logging.debug(f"Skipped tab-auth injection for {request.path}: {inject_err}")
+
     return response
+
 
 @app.errorhandler(CSRFError)
 def handle_csrf_error(e):
+    if _expects_json_response(request) or request.headers.get('X-Tab-Auth-Form') == '1' or request.headers.get('X-Tab-Auth-Load') == '1':
+        return jsonify({
+            'success': False,
+            'error': 'Your security token expired. Please refresh this tab and try again.',
+            'code': 400,
+        }), 400
     flash('Your session expired. Please try again.', 'warning')
     if request.path == '/login':
-        if current_user.is_authenticated:
-            logout_user()
-            session.pop('_user_id', None)
-            session.pop('_fresh', None)
         return redirect(url_for('login'))
     fallback = url_for('dashboard') if current_user.is_authenticated else url_for('login')
     return redirect(request.referrer or fallback)
 
 @app.errorhandler(404)
 def page_not_found(e):
+    if _expects_json_response(request):
+        return jsonify({'success': False, 'error': 'Resource not found', 'code': 404}), 404
     return render_template('404.html'), 404
 
 @app.errorhandler(500)
 def internal_server_error(e):
     logging.error(f"500 error: {e}")
+    if _expects_json_response(request):
+        return jsonify({'success': False, 'error': 'Internal server error', 'code': 500}), 500
     return render_template('500.html'), 500
 
 # ==================== WebSocket (SocketIO) Event Handlers ====================
 
+def _get_socket_user(auth=None):
+    """Resolve authenticated user for SocketIO strictly from per-tab Bearer token."""
+    sid = getattr(request, 'sid', None)
+    if auth and isinstance(auth, dict) and auth.get('token'):
+        user = verify_tab_session_token(auth.get('token'), attach_to_g=False)
+        if user and sid:
+            _socket_tab_sessions[sid] = {
+                'user_id': user.id,
+                'role': user.role,
+                'department': user.department,
+                'token': auth.get('token'),
+            }
+            return user
+
+    token = extract_bearer_token(request)
+    if token:
+        user = verify_tab_session_token(token, attach_to_g=False)
+        if user and sid:
+            _socket_tab_sessions[sid] = {
+                'user_id': user.id,
+                'role': user.role,
+                'department': user.department,
+                'token': token,
+            }
+            return user
+
+    if sid and sid in _socket_tab_sessions:
+        saved = _socket_tab_sessions[sid]
+        user = verify_tab_session_token(saved.get('token'), attach_to_g=False)
+        if user:
+            return user
+        _socket_tab_sessions.pop(sid, None)
+    return None
+
+
 @socketio.on('connect')
-def handle_connect():
-    """Handle client connection to WebSocket"""
-    if current_user.is_authenticated:
-        user_room = f"user_{current_user.id}"
+def handle_connect(auth=None):
+    """Handle client connection to WebSocket using per-tab Bearer token."""
+    user = _get_socket_user(auth)
+    if user:
+        user_room = f"user_{user.id}"
         join_room(user_room)
         emit('connect_response', {'data': 'Connected to real-time updates'})
-        logging.info(f"User {current_user.id} connected to WebSocket")
+        logging.info(f"User {user.id} connected to WebSocket")
+
 
 @socketio.on('disconnect')
 def handle_disconnect():
-    """Handle client disconnection"""
-    if current_user.is_authenticated:
-        logging.info(f"User {current_user.id} disconnected from WebSocket")
+    """Handle client disconnection."""
+    sid = getattr(request, 'sid', None)
+    info = _socket_tab_sessions.pop(sid, None) if sid else None
+    if info:
+        logging.info(f"User {info['user_id']} disconnected from WebSocket")
+
 
 @socketio.on('join_dashboard')
 def on_join_dashboard(data):
-    """User joins their dashboard room"""
-    if current_user.is_authenticated:
-        role = current_user.role
-        user_id = current_user.id
+    """User joins their dashboard room."""
+    user = _get_socket_user()
+    if user:
+        role = user.role
+        user_id = user.id
         room = f"{role}_{user_id}"
         join_room(room)
         emit('status', {'msg': f'User joined {role} dashboard'})
@@ -1058,11 +1407,12 @@ def _compute_role_dashboard_counts(user_id, role, department=None):
 @socketio.on('request_dashboard_update')
 def handle_dashboard_update(data):
     """Send updated dashboard data to requesting user"""
-    if not current_user.is_authenticated:
+    user = _get_socket_user()
+    if not user:
         return
     try:
         updated_data = _compute_role_dashboard_counts(
-            current_user.id, current_user.role, current_user.department
+            user.id, user.role, user.department
         )
         emit('dashboard_update', updated_data)
     except Exception as e:
@@ -1085,7 +1435,7 @@ def dashboard_update_data():
 @socketio.on('notify_task_update')
 def handle_task_update(data):
     """Broadcast task/assignment update to relevant users"""
-    if not current_user.is_authenticated:
+    if not _get_socket_user():
         return
     
     # Broadcast to group members
@@ -1102,7 +1452,7 @@ def handle_task_update(data):
 @socketio.on('notify_notification')
 def handle_new_notification(data):
     """Broadcast new notification to recipient"""
-    if not current_user.is_authenticated:
+    if not _get_socket_user():
         return
     
     if 'user_id' in data:
@@ -1111,7 +1461,7 @@ def handle_new_notification(data):
 @socketio.on('notify_submission')
 def handle_submission_update(data):
     """Broadcast submission update to supervisors/teachers"""
-    if not current_user.is_authenticated:
+    if not _get_socket_user():
         return
     
     if 'group_id' in data:
@@ -1122,7 +1472,7 @@ def handle_submission_update(data):
 @socketio.on('notify_remark')
 def handle_remark_update(data):
     """Broadcast new remark to students"""
-    if not current_user.is_authenticated:
+    if not _get_socket_user():
         return
     
     if 'group_id' in data:
@@ -1138,7 +1488,70 @@ def health_check():
 
 @login_manager.user_loader
 def load_user(user_id):
-    return User.query.get(int(user_id))
+    # Intentionally disabled so shared Flask session / remember cookies can
+    # NEVER authenticate or overwrite a tab's identity. Per-tab authentication
+    # is resolved strictly via Authorization: Bearer <token> in request_loader.
+    return None
+
+
+@login_manager.request_loader
+def load_user_from_request(req):
+    """Resolve authenticated user strictly from Authorization: Bearer <token>."""
+    if getattr(g, '_tab_auth_checked', False):
+        return getattr(g, 'current_tab_user', None)
+    token = extract_bearer_token(req)
+    if not token:
+        return None
+    return verify_tab_session_token(token, attach_to_g=True)
+
+
+@login_manager.unauthorized_handler
+def handle_unauthorized():
+    """
+    For native browser top-level GET navigations without an Authorization header,
+    serve the lightweight tab_auth_loader shell so the tab can attach its own
+    sessionStorage Bearer token (preserving per-tab sessions across refreshes).
+    For all API/fetch/JSON/invalid-token requests, return 401 JSON.
+    """
+    accept = (request.headers.get('Accept') or '').lower()
+    has_auth_header = bool(request.headers.get('Authorization'))
+    is_tab_loader_fetch = (
+        request.headers.get('X-Tab-Auth-Load') == '1'
+        or request.headers.get('X-Tab-Auth-Form') == '1'
+    )
+    is_browser_html_nav = (
+        request.method == 'GET'
+        and 'text/html' in accept
+        and not has_auth_header
+        and not is_tab_loader_fetch
+        and not _expects_json_response(request)
+    )
+    if is_browser_html_nav:
+        resp = make_response(render_template('tab_auth_loader.html'), 200)
+        resp.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+        resp.headers['Pragma'] = 'no-cache'
+        resp.headers['Expires'] = '0'
+        return resp
+
+    return jsonify({
+        'success': False,
+        'error': 'Authentication required',
+        'code': 401,
+    }), 401
+
+
+@app.route('/api/auth/me', methods=['GET'])
+def api_auth_me():
+    """Verify the current tab's Authorization: Bearer <token> session."""
+    if not current_user.is_authenticated or not getattr(g, 'tab_session', None):
+        return jsonify({'authenticated': False, 'error': 'Invalid or missing bearer token'}), 401
+    tab_session = g.tab_session
+    return jsonify({
+        'authenticated': True,
+        'user': _serialize_auth_user(current_user),
+        'expires_at': tab_session.expires_at.isoformat() + 'Z',
+    }), 200
+
 
 @app.route('/')
 def index():
@@ -1151,25 +1564,35 @@ def _get_configured_admin_email():
 @rate_limit('10 per minute', methods=['POST'])
 def login():
     if request.method == 'POST':
-        # Never bypass credential verification when an older session cookie exists.
-        # Submitting the login form always starts a fresh authentication check.
-        if current_user.is_authenticated:
-            logout_user()
-            session.pop('_user_id', None)
-            session.pop('_fresh', None)
+        wants_json = _expects_json_response(request) or request.is_json
+        payload = request.get_json(silent=True) if request.is_json else None
 
-        email = (request.form.get('email') or '').strip().lower()
-        password = request.form.get('password') or ''
-        selected_role = (request.form.get('role') or '').strip().lower()
-        remember = request.form.get('rememberMe') == 'on'
+        if payload is not None:
+            email = (payload.get('email') or '').strip().lower()
+            password = payload.get('password') or ''
+            selected_role = (payload.get('role') or '').strip().lower()
+            raw_remember = payload.get('rememberMe', payload.get('remember', False))
+            remember = str(raw_remember).lower() in ('1', 'true', 'on', 'yes')
+            next_page = payload.get('next') or request.args.get('next')
+        else:
+            email = (request.form.get('email') or '').strip().lower()
+            password = request.form.get('password') or ''
+            selected_role = (request.form.get('role') or '').strip().lower()
+            remember = (request.form.get('rememberMe') == 'on') or (request.form.get('remember') == 'on')
+            next_page = request.form.get('next') or request.args.get('next')
 
         # Get client IP and user agent for logging
         client_ip = request.remote_addr
         user_agent = request.headers.get('User-Agent', 'Unknown')[:255]
 
+        def _login_error(msg, status=401):
+            if wants_json:
+                return jsonify({'success': False, 'error': msg}), status
+            flash(msg, 'danger')
+            return render_template('login_simple.html'), status
+
         if not email or not password or not selected_role:
-            flash('Please enter your email, password, and role.', 'danger')
-            return render_template('login_simple.html')
+            return _login_error('Please enter your email, password, and role.', status=400)
 
         user = User.query.filter(db.func.lower(User.email) == email).first()
 
@@ -1191,8 +1614,7 @@ def login():
                 db.session.add(login_attempt)
                 db.session.commit()
 
-                flash(f'Invalid role selected. You are registered as a {user.role}.', 'danger')
-                return render_template('login_simple.html')
+                return _login_error(f'Invalid role selected. You are registered as a {user.role}.', status=401)
 
             # Strict admin credential lock: only the configured admin account
             # (default: admin@example.com) may sign in as administrator.
@@ -1206,8 +1628,7 @@ def login():
                 )
                 db.session.add(login_attempt)
                 db.session.commit()
-                flash('Invalid email or password', 'danger')
-                return render_template('login_simple.html')
+                return _login_error('Invalid email or password', status=401)
 
             # Log successful login
             login_attempt = LoginAttempt(
@@ -1220,13 +1641,34 @@ def login():
             db.session.add(login_attempt)
             db.session.commit()
 
-            login_user(user, remember=remember)
-            next_page = request.args.get('next')
-            if next_page and urlparse(next_page).netloc != '':
-                next_page = None
+            # Issue an isolated per-tab Bearer JWT (do NOT call login_user / Set-Cookie)
+            token, tab_session = create_tab_session_token(
+                user,
+                remember=remember,
+                ip_address=client_ip,
+                user_agent=user_agent,
+            )
 
-            # Redirect user to their role-based dashboard
-            return redirect(next_page or url_for('dashboard'))
+            if next_page:
+                parsed_next = urlparse(next_page)
+                if parsed_next.netloc != '' or parsed_next.scheme != '' or not next_page.startswith('/'):
+                    next_page = None
+                elif next_page.startswith('/login') or next_page.startswith('/logout'):
+                    next_page = None
+
+            target_redirect = next_page or _get_role_dashboard_url(user)
+
+            # Return JSON token response so the browser stores it in THIS tab's sessionStorage
+            resp = make_response(jsonify({
+                'success': True,
+                'token': token,
+                'token_type': 'Bearer',
+                'expires_at': tab_session.expires_at.isoformat() + 'Z',
+                'user': _serialize_auth_user(user),
+                'redirect': target_redirect,
+            }), 200)
+            resp.delete_cookie('remember_token')
+            return resp
         else:
             # Log failed login attempt
             login_attempt = LoginAttempt(
@@ -1239,34 +1681,44 @@ def login():
             db.session.add(login_attempt)
             db.session.commit()
 
-            flash('Invalid email or password', 'danger')
-            return render_template('login_simple.html')
+            return _login_error('Invalid email or password', status=401)
 
-    if current_user.is_authenticated:
-        return redirect(url_for('dashboard'))
-
+    # Always render login page so users can open a new tab and sign into another account
     return render_template('login_simple.html')
 
 @app.route('/login/modern')
 def login_modern():
-    if current_user.is_authenticated:
-        return redirect(url_for('dashboard'))
     return redirect(url_for('login'))
 
 @app.route('/signup', methods=['GET', 'POST'])
 @rate_limit('5 per minute')
 def signup():
-    if current_user.is_authenticated:
-        return redirect(url_for('dashboard'))
     flash('Accounts are created by your Administrator. Please sign in with your institutional credentials.', 'info')
     return redirect(url_for('login'))
 
-@app.route('/logout')
-@login_required
+@app.route('/logout', methods=['GET', 'POST'])
 def logout():
-    logout_user()
-    session.clear()
-    resp = redirect(url_for('index'))
+    """
+    Revoke ONLY the requesting tab's Bearer session token without clearing shared
+    CSRF cookies or affecting any other open tab's session.
+    """
+    token = extract_bearer_token(request)
+    if token:
+        revoke_tab_session(token)
+
+    for legacy_key in _LEGACY_AUTH_SESSION_KEYS:
+        session.pop(legacy_key, None)
+
+    if request.method == 'POST' or _expects_json_response(request):
+        resp = make_response(jsonify({
+            'success': True,
+            'message': 'Logged out of this tab.',
+            'redirect': url_for('login'),
+        }), 200)
+        resp.delete_cookie('remember_token')
+        return resp
+
+    resp = make_response(render_template('tab_logout_cleanup.html', redirect_url=url_for('index')), 200)
     resp.delete_cookie('remember_token')
     return resp
 
@@ -4247,9 +4699,19 @@ def authorize():
                 flash(f'Invalid role selected. You are registered as a {user.role}.', 'danger')
                 return redirect(url_for('login'))
         
-        # Log the user in
-        login_user(user)
-        return redirect(url_for('dashboard'))
+        # Issue an isolated per-tab Bearer JWT instead of setting a shared auth cookie
+        tab_token, _ = create_tab_session_token(
+            user,
+            remember=False,
+            ip_address=request.remote_addr,
+            user_agent=request.headers.get('User-Agent', 'Unknown')[:255],
+        )
+        return render_template(
+            'tab_oauth_callback.html',
+            auth_token=tab_token,
+            auth_user=_serialize_auth_user(user),
+            redirect_url=_get_role_dashboard_url(user),
+        )
     except Exception as e:
         flash(f'Google login failed: {str(e)}. Please use regular login.', 'danger')
         return redirect(url_for('login'))

@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en" data-tab-auth-loader="1">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Loading Session - FYP Management System</title>
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: #f8fafc;
+            color: #334155;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .loader-box {
+            text-align: center;
+        }
+        .spinner {
+            width: 36px;
+            height: 36px;
+            border: 3px solid #e2e8f0;
+            border-top-color: #10b981;
+            border-radius: 50%;
+            margin: 0 auto 12px;
+            animation: spin 0.75s linear infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .loader-text {
+            font-size: 0.9rem;
+            color: #64748b;
+        }
+    </style>
+</head>
+<body>
+    <div class="loader-box">
+        <div class="spinner"></div>
+        <div class="loader-text">Restoring tab session&hellip;</div>
+    </div>
+    <script>
+        (function () {
+            'use strict';
+            var TOKEN_KEY = 'fyp_auth_token';
+            var USER_KEY = 'fyp_auth_user';
+            var PENDING_HTML_KEY = '__fyp_pending_html';
+            var PENDING_URL_KEY = '__fyp_pending_url';
+
+            function goLogin() {
+                try {
+                    window.sessionStorage.removeItem(TOKEN_KEY);
+                    window.sessionStorage.removeItem(USER_KEY);
+                    window.sessionStorage.removeItem(PENDING_HTML_KEY);
+                    window.sessionStorage.removeItem(PENDING_URL_KEY);
+                } catch (e) {}
+                var next = window.location.pathname + window.location.search + window.location.hash;
+                if (!next || next.indexOf('/login') === 0 || next.indexOf('/logout') === 0) {
+                    window.location.replace('/login');
+                } else {
+                    window.location.replace('/login?next=' + encodeURIComponent(next));
+                }
+            }
+
+            // Consume stashed HTML response from an intercepted POST that rendered HTML directly
+            try {
+                var pendingUrl = window.sessionStorage.getItem(PENDING_URL_KEY);
+                var pendingHtml = window.sessionStorage.getItem(PENDING_HTML_KEY);
+                if (pendingHtml && pendingUrl === (window.location.pathname + window.location.search)) {
+                    window.sessionStorage.removeItem(PENDING_URL_KEY);
+                    window.sessionStorage.removeItem(PENDING_HTML_KEY);
+                    document.open();
+                    document.write(pendingHtml);
+                    document.close();
+                    return;
+                }
+            } catch (e) {}
+
+            var token = null;
+            try {
+                token = window.sessionStorage.getItem(TOKEN_KEY);
+            } catch (e) {}
+
+            if (!token) {
+                goLogin();
+                return;
+            }
+
+            window.fetch(window.location.href, {
+                method: 'GET',
+                headers: {
+                    'Authorization': 'Bearer ' + token,
+                    'X-Tab-Auth-Load': '1',
+                    'Accept': 'text/html,application/xhtml+xml,*/*'
+                },
+                cache: 'no-store'
+            }).then(function (res) {
+                if (res.status === 401) {
+                    goLogin();
+                    return;
+                }
+
+                var disp = res.headers.get('content-disposition') || '';
+                var ctype = (res.headers.get('content-type') || '').toLowerCase();
+
+                // Support direct visits to authenticated file download URLs
+                if (disp.toLowerCase().indexOf('attachment') !== -1 || (ctype && ctype.indexOf('text/html') === -1)) {
+                    var fname = 'download';
+                    var m = /filename="?([^";\n]+)"?/i.exec(disp);
+                    if (m && m[1]) fname = m[1].trim();
+                    return res.blob().then(function (blob) {
+                        var url = window.URL.createObjectURL(blob);
+                        var a = document.createElement('a');
+                        a.href = url;
+                        a.download = fname;
+                        document.body.appendChild(a);
+                        a.click();
+                        setTimeout(function () {
+                            window.URL.revokeObjectURL(url);
+                            if (window.history.length > 1) {
+                                window.history.back();
+                            } else {
+                                window.location.replace('/dashboard');
+                            }
+                        }, 400);
+                    });
+                }
+
+                if (res.redirected && res.url) {
+                    try {
+                        var dest = new URL(res.url, window.location.origin);
+                        if (dest.origin === window.location.origin) {
+                            if (dest.pathname === '/login') {
+                                goLogin();
+                                return;
+                            }
+                            var hash = dest.hash || window.location.hash || '';
+                            window.history.replaceState(null, '', dest.pathname + dest.search + hash);
+                        }
+                    } catch (e) {}
+                }
+
+                return res.text().then(function (html) {
+                    document.open();
+                    document.write(html);
+                    document.close();
+                });
+            }).catch(function () {
+                goLogin();
+            });
+        })();
+    </script>
+</body>
+</html>

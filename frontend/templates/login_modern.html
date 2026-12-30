@@ -615,7 +615,8 @@
                 {% endif %}
             {% endwith %}
 
-            <form method="POST" action="{{ url_for('login') }}" id="loginForm">
+            <form method="POST" action="{{ url_for('login') }}" id="loginForm" data-auth-login-form="1">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="form-group">
                     <label class="form-label" for="email">Email Address</label>
                     <div class="input-wrapper">
@@ -690,19 +691,69 @@
         this.classList.toggle('fa-eye-slash');
     });
 
-    // Form submission with loading state
+    // Form submission with per-tab JSON login (stores token in sessionStorage only)
     const loginForm = document.getElementById('loginForm');
     const loginButton = document.getElementById('loginButton');
+    const rememberCheckbox = document.getElementById('remember');
 
-    loginForm.addEventListener('submit', function(e) {
+    // Per-tab remembered email stored in sessionStorage (never shared localStorage)
+    const savedEmail = sessionStorage.getItem('rememberedEmail');
+    if (savedEmail) {
+        document.getElementById('email').value = savedEmail;
+        if (rememberCheckbox) rememberCheckbox.checked = true;
+    }
+
+    loginForm.addEventListener('submit', async function(e) {
+        e.preventDefault();
         loginButton.classList.add('loading');
         loginButton.innerHTML = '<i class="fas fa-circle-notch"></i><span>Logging in...</span>';
-        
-        // Remove loading state if form submission fails (will be handled by Flask redirect)
-        setTimeout(() => {
+
+        const email = (document.getElementById('email').value || '').trim();
+        const password = document.getElementById('password').value || '';
+        const roleEl = document.getElementById('role');
+        const role = roleEl ? roleEl.value : '';
+        const remember = Boolean(rememberCheckbox && rememberCheckbox.checked);
+
+        if (remember) {
+            sessionStorage.setItem('rememberedEmail', email);
+        } else {
+            sessionStorage.removeItem('rememberedEmail');
+        }
+
+        try {
+            const csrfToken = loginForm.querySelector('input[name="csrf_token"]')?.value
+                || (window.FypAuth ? window.FypAuth.getCsrfToken() : '');
+            const urlParams = new URLSearchParams(window.location.search);
+            const res = await fetch(loginForm.getAttribute('action') || '/login', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'fetch',
+                    'X-CSRFToken': csrfToken,
+                    'X-Skip-Auth-Clear': '1'
+                },
+                body: JSON.stringify({ email, password, role, rememberMe: remember, next: urlParams.get('next') || '' })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.success || !data.token) {
+                alert(data.error || 'Invalid email or password');
+                loginButton.classList.remove('loading');
+                loginButton.innerHTML = '<i class="fas fa-sign-in-alt"></i><span>Login to Dashboard</span>';
+                return;
+            }
+            if (window.FypAuth) {
+                window.FypAuth.setSession(data.token, data.user);
+            } else {
+                sessionStorage.setItem('fyp_auth_token', data.token);
+                if (data.user) sessionStorage.setItem('fyp_auth_user', JSON.stringify(data.user));
+            }
+            window.location.assign(data.redirect || '/dashboard');
+        } catch (err) {
+            alert('Unable to sign in right now. Please try again.');
             loginButton.classList.remove('loading');
             loginButton.innerHTML = '<i class="fas fa-sign-in-alt"></i><span>Login to Dashboard</span>';
-        }, 5000);
+        }
     });
 
     // Social login handler
@@ -739,24 +790,6 @@
                 this.parentElement.querySelector('.input-icon').style.color = '#94a3b8';
             }
         });
-    });
-
-    // Remember me functionality
-    const rememberCheckbox = document.getElementById('remember');
-    const savedEmail = localStorage.getItem('rememberedEmail');
-    
-    if (savedEmail) {
-        document.getElementById('email').value = savedEmail;
-        rememberCheckbox.checked = true;
-    }
-
-    loginForm.addEventListener('submit', function() {
-        if (rememberCheckbox.checked) {
-            const email = document.getElementById('email').value;
-            localStorage.setItem('rememberedEmail', email);
-        } else {
-            localStorage.removeItem('rememberedEmail');
-        }
     });
 </script>
 {% endblock %}

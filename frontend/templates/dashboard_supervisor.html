@@ -1366,7 +1366,7 @@
                 });
             });
 
-            // Rubric live total & real localStorage draft persistence
+            // Rubric live total & per-tab sessionStorage draft persistence
             const rubricInputs = document.querySelectorAll('.rubric-input');
             const totalDisp = document.getElementById('rubricTotalDisplay');
             const gradeBadge = document.getElementById('rubricGradeBadge');
@@ -1397,7 +1397,7 @@
                     document.getElementById('evalStatusSelect').value = opt.dataset.status || 'Pending';
                     document.getElementById('evalFeedbackInput').value = opt.dataset.feedback || '';
                     document.getElementById('evalStudentFeedbackInput').value = opt.dataset.studentFeedback || '';
-                    const draft = localStorage.getItem('fypEvalDraft_' + opt.value);
+                    const draft = sessionStorage.getItem('fypEvalDraft_' + opt.value);
                     if (draft) {
                         try {
                             const parsed = JSON.parse(draft);
@@ -1414,7 +1414,7 @@
                     if (!evalGroupSel.value) { alert('Select a group first.'); return; }
                     const payload = {};
                     rubricInputs.forEach(inp => { payload[inp.name] = inp.value; });
-                    localStorage.setItem('fypEvalDraft_' + evalGroupSel.value, JSON.stringify(payload));
+                    sessionStorage.setItem('fypEvalDraft_' + evalGroupSel.value, JSON.stringify(payload));
                     const st = document.getElementById('draftStatusText');
                     if (st) { st.textContent = 'Draft saved locally for this group.'; setTimeout(() => { st.textContent = ''; }, 3000); }
                 });

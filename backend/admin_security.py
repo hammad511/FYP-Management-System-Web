@@ -78,27 +78,32 @@ def require_admin(f):
 def require_admin_reauth(f):
     """
     Middleware: Requires admin re-authentication for sensitive operations.
-    Admin must have re-authenticated within last 30 minutes.
-    Checks session key 'admin_reauth_time'.
+    Admin must have re-authenticated within last 30 minutes in THIS tab's session.
+    Checks per-tab `g.tab_session.admin_reauth_at` (never shared cookies).
     """
     @wraps(f)
     def decorated_function(*args, **kwargs):
-        from flask import session
-        
+        from flask import g
+
         if not current_user.is_authenticated or current_user.role != 'admin':
             abort(403)
-        
-        reauth_time = session.get('admin_reauth_time')
-        if not reauth_time:
+
+        tab_session = getattr(g, 'tab_session', None)
+        reauth_dt = getattr(tab_session, 'admin_reauth_at', None) if tab_session else None
+        if not reauth_dt:
             logger.warning(f"Admin {current_user.id} attempted sensitive op without re-auth at {request.path}")
             abort(403)
-        
-        reauth_dt = datetime.fromisoformat(reauth_time)
+
         if datetime.utcnow() - reauth_dt > timedelta(minutes=30):
             logger.warning(f"Admin {current_user.id} re-auth expired for sensitive op at {request.path}")
-            del session['admin_reauth_time']
+            tab_session.admin_reauth_at = None
+            try:
+                from .app import db
+            except ImportError:
+                from app import db
+            db.session.commit()
             abort(403)
-        
+
         return f(*args, **kwargs)
     return decorated_function
 
@@ -463,30 +468,45 @@ def detect_security_anomalies(admin_id=None, hours=24):
 
 def mark_admin_reauth():
     """
-    Mark successful admin re-authentication.
-    Sets session key with current timestamp.
+    Mark successful admin re-authentication on the current tab's TabSession.
+    Isolated per tab so re-auth in one tab does not leak to other tabs.
     """
-    from flask import session
-    session['admin_reauth_time'] = datetime.utcnow().isoformat()
-    session.permanent = True
+    from flask import g
+    tab_session = getattr(g, 'tab_session', None)
+    if tab_session is not None:
+        tab_session.admin_reauth_at = datetime.utcnow()
+        try:
+            from .app import db
+        except ImportError:
+            from app import db
+        db.session.commit()
     logger.info(f"Admin {current_user.id} re-authenticated at {datetime.utcnow()}")
 
 
 def clear_admin_reauth():
-    """Clear admin re-authentication marker."""
-    from flask import session
-    if 'admin_reauth_time' in session:
-        del session['admin_reauth_time']
+    """Clear admin re-authentication marker on the current tab's TabSession."""
+    from flask import g
+    tab_session = getattr(g, 'tab_session', None)
+    if tab_session is not None and tab_session.admin_reauth_at is not None:
+        tab_session.admin_reauth_at = None
+        try:
+            from .app import db
+        except ImportError:
+            from app import db
+        db.session.commit()
     logger.info(f"Cleared re-auth for admin {current_user.id}")
 
 
 def invalidate_admin_sessions(admin_id):
     """
-    Invalidate all sessions for an admin (e.g., on role downgrade or logout).
-    Note: Requires session store to support this (SQLAlchemy sessions).
+    Invalidate all active per-tab sessions for an admin (e.g., on role downgrade).
     """
-    logger.info(f"Invalidating all sessions for admin {admin_id}")
-    # Implementation depends on session store
-    # For Flask default session: next request will show new login
+    logger.info(f"Invalidating all per-tab sessions for admin {admin_id}")
+    try:
+        from .app import db, TabSession
+    except ImportError:
+        from app import db, TabSession
+    TabSession.query.filter_by(user_id=admin_id, revoked=False).update({'revoked': True})
+    db.session.commit()
 
 
