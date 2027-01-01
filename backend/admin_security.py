@@ -8,9 +8,7 @@ from functools import wraps
 from flask import current_app, abort, request, jsonify
 from flask_login import current_user
 from datetime import datetime, timedelta
-from sqlalchemy import func
 import logging
-import traceback
 
 logger = logging.getLogger(__name__)
 
@@ -495,18 +493,5 @@ def clear_admin_reauth():
             from app import db
         db.session.commit()
     logger.info(f"Cleared re-auth for admin {current_user.id}")
-
-
-def invalidate_admin_sessions(admin_id):
-    """
-    Invalidate all active per-tab sessions for an admin (e.g., on role downgrade).
-    """
-    logger.info(f"Invalidating all per-tab sessions for admin {admin_id}")
-    try:
-        from .app import db, TabSession
-    except ImportError:
-        from app import db, TabSession
-    TabSession.query.filter_by(user_id=admin_id, revoked=False).update({'revoked': True})
-    db.session.commit()
 
 

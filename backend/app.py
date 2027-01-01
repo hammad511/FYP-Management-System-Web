@@ -1,8 +1,8 @@
 from flask import Flask, render_template, request, redirect, url_for, flash, session, jsonify, send_from_directory, g, make_response
 from flask_sqlalchemy import SQLAlchemy
-from flask_login import LoginManager, UserMixin, login_user, login_required, logout_user, current_user
+from flask_login import LoginManager, UserMixin, login_required, current_user
 from flask_wtf.csrf import CSRFProtect, CSRFError, generate_csrf
-from flask_socketio import SocketIO, emit, join_room, leave_room
+from flask_socketio import SocketIO, emit, join_room
 from werkzeug.security import generate_password_hash, check_password_hash
 from werkzeug.utils import secure_filename
 import os
@@ -6613,43 +6613,6 @@ def student_schedule():
         student_vivas=student_vivas
     )
 
-# Define a helper function to safely recreate database tables
-def recreate_tables():
-    print("Recreating database tables due to schema change...")
-    db.drop_all()
-    db.create_all()
-    print("Database tables recreated.")
-    
-    try:
-        # Check if admin user already exists
-        admin = User.query.filter_by(email='admin@example.com').first()
-        if not admin:
-            # Create initial users
-            admin = User(email='admin@example.com', first_name='Admin', last_name='User', role='admin')
-            admin.set_password('admin123')
-            db.session.add(admin)
-            
-            # Create a sample teacher
-            teacher = User(email='teacher@example.com', first_name='John', last_name='Smith', role='cordinator')
-            teacher.set_password('teacher123')
-            db.session.add(teacher)
-            
-            # Create a sample supervisor
-            supervisor = User(email='supervisor@example.com', first_name='David', last_name='Johnson', role='supervisor')
-            supervisor.set_password('supervisor123')
-            db.session.add(supervisor)
-            
-            # Create a sample student
-            student = User(email='student@example.com', first_name='Sarah', last_name='Johnson', role='student')
-            student.set_password('student123')
-            db.session.add(student)
-            
-            db.session.commit()
-            print("Sample users created.")
-    except Exception as e:
-        db.session.rollback()
-        print(f"Error creating sample users: {str(e)}")
-
 # Helper function to fix the Viva table
 def fix_viva_table():
     print("Trying to fix Viva table...")
@@ -8185,13 +8148,3 @@ if __name__ == '__main__':
 
     debug = os.environ.get('FLASK_ENV') == 'development'
     socketio.run(app, host='0.0.0.0', port=5000, debug=debug)
-    
-# Register blueprints (must be after db/User definition to avoid circular imports)
-# On Vercel, this must run at module level, not just in __main__
-try:
-    # Temporarily disabled due to circular import - will fix
-    # from project_routes import project_bp
-    # app.register_blueprint(project_bp, url_prefix='/projects')
-    pass
-except Exception as e:
-    print(f"Error registering blueprint: {e}")

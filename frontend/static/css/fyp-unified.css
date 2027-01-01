@@ -378,13 +378,6 @@ body.fyp-shell {
     margin-bottom: 1.25rem;
 }
 
-.kpi-grid-5 {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 1rem;
-    margin-bottom: 1.25rem;
-}
-
 .fyp-kpi-card {
     background: var(--fyp-surface);
     border: 1px solid var(--fyp-border);
@@ -482,13 +475,6 @@ body.fyp-shell {
 .action-grid-4 {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 1rem;
-    margin-bottom: 1.25rem;
-}
-
-.action-grid-5 {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 1rem;
     margin-bottom: 1.25rem;
 }
@@ -835,10 +821,6 @@ body.fyp-shell {
     display: none;
 }
 
-@media (max-width: 1399.98px) {
-    .kpi-grid-5, .action-grid-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-
 @media (max-width: 1199.98px) {
     .kpi-grid-4, .action-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -858,9 +840,8 @@ body.fyp-shell {
     }
     .fyp-shell .sidebar.show { left: 0; }
     .fyp-shell .main-content { padding: 1rem; }
-    .kpi-grid-5, .action-grid-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 575.98px) {
-    .kpi-grid-4, .kpi-grid-5, .action-grid-4, .action-grid-5 { grid-template-columns: 1fr; }
+    .kpi-grid-4, .action-grid-4 { grid-template-columns: 1fr; }
 }

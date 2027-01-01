@@ -30,32 +30,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    /* ── Password strength meter (signup page) ── */
-    const pwField   = document.getElementById('password');
-    const bars      = document.querySelectorAll('.pw-bar');
-    const pwLabel   = document.getElementById('pwLabel');
-
-    if (pwField && bars.length) {
-        pwField.addEventListener('input', () => {
-            const v = pwField.value;
-            let score = 0;
-            if (v.length >= 6)  score++;
-            if (v.length >= 10) score++;
-            if (/[A-Z]/.test(v) && /[a-z]/.test(v)) score++;
-            if (/\d/.test(v))   score++;
-            if (/[^A-Za-z0-9]/.test(v)) score++;
-
-            const level = score <= 1 ? 1 : score <= 2 ? 2 : score <= 3 ? 3 : 4;
-            const cls   = ['', 'weak', 'fair', 'good', 'strong'][level];
-            const txt   = ['', 'Weak', 'Fair', 'Good', 'Strong'][level];
-
-            bars.forEach((b, i) => {
-                b.className = 'pw-bar' + (i < level ? ' ' + cls : '');
-            });
-            if (pwLabel) pwLabel.textContent = v ? txt : '';
-        });
-    }
-
     /* ── Inline field validation ── */
     function showError(field, msg) {
         const wrap = field.closest('.input-wrap');
@@ -227,64 +201,6 @@ document.addEventListener('DOMContentLoaded', () => {
             setTimeout(() => btn.classList.remove('loading'), 6000);
         });
     }
-
-    /* ── Role-specific field toggling (signup) ── */
-    const roleSelect = document.getElementById('role');
-    if (roleSelect) {
-        const sections = {
-            student:    document.getElementById('studentFields'),
-            cordinator:    document.getElementById('cordinatorFields'),
-            supervisor: document.getElementById('supervisorFields'),
-        };
-        const reqMap = {
-            student:    ['program', 'semester'],
-            cordinator:    ['username'],
-            supervisor: ['highestDegree', 'specialization'],
-        };
-
-        roleSelect.addEventListener('change', function () {
-            /* hide all, remove required */
-            Object.values(sections).forEach(s => { if (s) s.style.display = 'none'; });
-            Object.values(reqMap).flat().forEach(id => {
-                const el = document.getElementById(id);
-                if (el) el.required = false;
-            });
-            /* show selected, add required */
-            const sec = sections[this.value];
-            if (sec) sec.style.display = 'block';
-            (reqMap[this.value] || []).forEach(id => {
-                const el = document.getElementById(id);
-                if (el) el.required = true;
-            });
-        });
-    }
-
-    /* ── Affiliation toggle (supervisor) ── */
-    const affOther  = document.getElementById('otherUniversity');
-    const affNutech = document.getElementById('nutechUniversity');
-    const affField  = document.getElementById('otherAffiliationField');
-    const affInput  = document.getElementById('otherAffiliation');
-    if (affOther && affNutech && affField) {
-        affOther.addEventListener('change',  () => { affField.style.display = 'block';  if (affInput) affInput.required = true; });
-        affNutech.addEventListener('change', () => { affField.style.display = 'none';   if (affInput) affInput.required = false; });
-    }
-
-    /* ── Social login redirect ── */
-    window.socialLogin = provider => {
-        // Require role selection before social login
-        const roleSelect = document.getElementById('role');
-        if (roleSelect && !roleSelect.value) {
-            // Show error on the role field
-            const wrap = roleSelect.closest('.input-wrap');
-            const errEl = roleSelect.closest('.field')?.querySelector('.field-error');
-            if (wrap) { wrap.classList.add('is-invalid'); }
-            if (errEl) { errEl.textContent = 'Please select your role before continuing with ' + provider; errEl.classList.add('show'); }
-            roleSelect.focus();
-            return;
-        }
-        const role = roleSelect ? roleSelect.value : '';
-        window.location.href = `/login/${provider}?role=${encodeURIComponent(role)}`;
-    };
 
     /* ── Auto-dismiss flash alerts ── */
     setTimeout(() => {

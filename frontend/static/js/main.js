@@ -22,47 +22,4 @@ document.addEventListener('DOMContentLoaded', function() {
       link.classList.add('active');
     }
   });
-
-  // Add animation to feature cards on scroll
-  const observerOptions = {
-    threshold: 0.1
-  };
-
-  const observer = new IntersectionObserver((entries) => {
-    entries.forEach(entry => {
-      if (entry.isIntersecting) {
-        entry.target.classList.add('animate__animated', 'animate__fadeInUp');
-        observer.unobserve(entry.target);
-      }
-    });
-  }, observerOptions);
-
-  document.querySelectorAll('.card').forEach(card => {
-    observer.observe(card);
-  });
-
-  // Add navbar background on scroll
-  const navbar = document.querySelector('.navbar');
-  if (navbar) {
-    window.addEventListener('scroll', () => {
-      if (window.scrollY > 50) {
-        navbar.classList.add('navbar-scrolled');
-      } else {
-        navbar.classList.remove('navbar-scrolled');
-      }
-    });
-  }
-
-  // Password confirmation validation
-  const password = document.getElementById('password');
-  const confirmPassword = document.getElementById('confirmPassword');
-  if (password && confirmPassword) {
-    confirmPassword.addEventListener('input', function() {
-      if (password.value !== confirmPassword.value) {
-        confirmPassword.setCustomValidity('Passwords do not match');
-      } else {
-        confirmPassword.setCustomValidity('');
-      }
-    });
-  }
 }); 

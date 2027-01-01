@@ -12,78 +12,6 @@
     --bg-light: #f8fafc;
 }
 
-/* Modern Card Styles */
-.modern-card {
-    background: white;
-    border-radius: 20px;
-    box-shadow: 0 10px 40px -10px rgba(0, 0, 0, 0.1);
-    padding: 2rem;
-    transition: transform 0.3s, box-shadow 0.3s;
-}
-
-.modern-card:hover {
-    transform: translateY(-5px);
-    box-shadow: 0 20px 50px -15px rgba(102, 126, 234, 0.3);
-}
-
-/* Modern Button Styles */
-.modern-btn {
-    padding: 0.75rem 1.5rem;
-    border: none;
-    border-radius: 10px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.3s;
-    background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
-    color: white;
-}
-
-.modern-btn:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 10px 25px -5px rgba(102, 126, 234, 0.4);
-}
-
-/* Modern Input Styles */
-.modern-input {
-    width: 100%;
-    padding: 0.75rem 1rem;
-    border: 2px solid var(--border-color);
-    border-radius: 10px;
-    font-size: 0.95rem;
-    transition: all 0.3s;
-}
-
-.modern-input:focus {
-    outline: none;
-    border-color: var(--primary-color);
-    box-shadow: 0 5px 15px rgba(102, 126, 234, 0.1);
-}
-
-/* Modern Badge Styles */
-.modern-badge {
-    padding: 0.25rem 0.75rem;
-    border-radius: 20px;
-    font-size: 0.75rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-}
-
-.modern-badge.success {
-    background: #d1fae5;
-    color: #065f46;
-}
-
-.modern-badge.warning {
-    background: #fed7aa;
-    color: #92400e;
-}
-
-.modern-badge.error {
-    background: #fee2e2;
-    color: #991b1b;
-}
-
 /* Modern UI/UX Improvements for FYP Management System */
 
 /* ===== MODERN DESIGN SYSTEM ===== */
@@ -429,104 +357,10 @@ body {
     padding: 1rem 1.5rem;
 }
 
-/* ===== MODERN STATS CARDS ===== */
-.stat-card {
-    background: white;
-    border-radius: var(--radius-xl);
-    padding: 1.5rem;
-    text-align: center;
-    box-shadow: var(--shadow-md);
-    border: 1px solid var(--gray-200);
-    transition: all 0.3s ease;
-    position: relative;
-    overflow: hidden;
-}
-
-.stat-card::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 4px;
-    background: linear-gradient(90deg, var(--primary-500), var(--primary-700));
-}
-
-.stat-card:hover {
-    transform: translateY(-4px);
-    box-shadow: var(--shadow-xl);
-}
-
-.stat-card.primary::before {
-    background: linear-gradient(90deg, var(--primary-500), var(--primary-700));
-}
-
-.stat-card.success::before {
-    background: linear-gradient(90deg, var(--success), #059669);
-}
-
-.stat-card.warning::before {
-    background: linear-gradient(90deg, var(--warning), #d97706);
-}
-
-.stat-card.danger::before {
-    background: linear-gradient(90deg, var(--danger), #dc2626);
-}
-
-.stat-value {
-    font-size: 2.5rem;
-    font-weight: 700;
-    margin: 1rem 0;
-    line-height: 1;
-}
-
-.stat-label {
-    color: var(--gray-600);
-    font-weight: 500;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    font-size: 0.875rem;
-}
-
-/* ===== ANIMATIONS ===== */
-@keyframes fadeInUp {
-    from {
-        opacity: 0;
-        transform: translateY(30px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-@keyframes slideInLeft {
-    from {
-        opacity: 0;
-        transform: translateX(-30px);
-    }
-    to {
-        opacity: 1;
-        transform: translateX(0);
-    }
-}
-
-.fade-in-up {
-    animation: fadeInUp 0.6s ease-out;
-}
-
-.slide-in-left {
-    animation: slideInLeft 0.5s ease-out;
-}
-
 /* ===== RESPONSIVE DESIGN ===== */
 @media (max-width: 768px) {
     .main-content {
         padding: 1rem;
-    }
-    
-    .stat-card {
-        margin-bottom: 1rem;
     }
 }
 
@@ -538,10 +372,6 @@ body {
     .btn {
         padding: 0.5rem 0.75rem;
         font-size: 0.875rem;
-    }
-    
-    .stat-value {
-        font-size: 2rem;
     }
 }
 

@@ -7,13 +7,12 @@ an independent authenticated session without sharing auth cookies.
 """
 
 import base64
-import datetime
 import hashlib
 import hmac
 import json
 import os
 import time
-from flask import g, request
+from flask import request
 
 # Session lifetime defaults (sliding on activity up to configured expiry)
 TAB_SESSION_DEFAULT_HOURS = int(os.environ.get('TAB_SESSION_LIFETIME_HOURS', '8'))
@@ -90,35 +89,3 @@ def extract_bearer_token(req=None):
         return None
     token = parts[1].strip()
     return token or None
-
-
-def configure_session_security(app):
-    """Configure non-auth Flask session cookie settings (used only for CSRF/flash)."""
-    app.config['PERMANENT_SESSION_LIFETIME'] = datetime.timedelta(hours=TAB_SESSION_DEFAULT_HOURS)
-    app.config['SESSION_REFRESH_EACH_REQUEST'] = False
-    app.config['SESSION_COOKIE_NAME'] = 'fyp_csrf_session'
-    return app
-
-
-def validate_session():
-    """Validate that the active per-tab session on `g.tab_session` is unexpired and unrevoked."""
-    tab_session = getattr(g, 'tab_session', None)
-    if tab_session is None:
-        return False
-    if tab_session.revoked:
-        return False
-    if tab_session.expires_at <= datetime.datetime.utcnow():
-        return False
-    return True
-
-
-def invalidate_session():
-    """Revoke only the active per-tab session without disturbing other tabs."""
-    tab_session = getattr(g, 'tab_session', None)
-    if tab_session is not None:
-        tab_session.revoked = True
-        try:
-            from .app import db
-        except ImportError:
-            from app import db
-        db.session.commit()

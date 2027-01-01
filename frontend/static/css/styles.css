@@ -1,15 +1,5 @@
 /* Custom styles for FYP Management System */
 
-/* Feature icons styling */
-.feature-icon {
-    width: 48px;
-    height: 48px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1.5rem;
-}
-
 /* Smooth scrolling */
 html {
     scroll-behavior: smooth;
@@ -41,18 +31,6 @@ html {
     background-color: rgba(255, 255, 255, 0.95);
 }
 
-/* Hero section styling */
-.display-4 {
-    line-height: 1.2;
-}
-
-/* Responsive image container */
-.img-fluid {
-    max-width: 100%;
-    height: auto;
-    border: 1px solid rgba(0, 0, 0, 0.1);
-}
-
 /* Footer styling */
 footer {
     background-color: #f8f9fa;
@@ -62,25 +40,4 @@ footer {
 .py-5 {
     padding-top: 3rem !important;
     padding-bottom: 3rem !important;
-}
-
-@media (min-width: 768px) {
-    .py-md-5 {
-        padding-top: 5rem !important;
-        padding-bottom: 5rem !important;
-    }
-}
-
-@media (min-width: 992px) {
-    .py-lg-5 {
-        padding-top: 7rem !important;
-        padding-bottom: 7rem !important;
-    }
-}
-
-@media (min-width: 1200px) {
-    .py-xl-5 {
-        padding-top: 9rem !important;
-        padding-bottom: 9rem !important;
-    }
 } 

@@ -229,19 +229,3 @@ BULK_DELETE_SCHEMA = {
     },
     '_strict': True
 }
-
-
-EXPORT_AUDIT_LOG_SCHEMA = {
-    'format': {
-        'type': 'string',
-        'required': False,
-        'allowed': ['json', 'csv'],
-        'default': 'json'
-    },
-    'filters': {
-        'type': 'dict',
-        'required': False,
-        'allowed_keys': ['action', 'status', 'start_date', 'end_date']
-    },
-    '_strict': True
-}

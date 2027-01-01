@@ -14,40 +14,27 @@ APPLY MIDDLEWARE:
             pass
 """
 
-from flask import Blueprint, request, abort, jsonify, session, redirect, url_for
+from flask import Blueprint, request, abort
 from flask_login import current_user
-from datetime import datetime, timedelta
-from werkzeug.security import generate_password_hash, check_password_hash
+from datetime import datetime
 import logging
 
 # Import admin_security for decorators and utilities
 from .admin_security import (
-    require_auth, require_admin, require_admin_reauth,
+    require_admin, require_admin_reauth,
     check_resource_access, validate_no_privilege_escalation,
     validate_user_input, ValidationError,
     log_admin_action, error_response, success_response,
-    detect_security_anomalies, mark_admin_reauth, clear_admin_reauth
+    detect_security_anomalies, mark_admin_reauth
 )
 from .admin_validation_schemas import (
-    CREATE_USER_SCHEMA, UPDATE_USER_SCHEMA, CHANGE_ROLE_SCHEMA,
+    CREATE_USER_SCHEMA, CHANGE_ROLE_SCHEMA,
     RESET_USER_PASSWORD_SCHEMA, ADMIN_REAUTH_SCHEMA
 )
 
 logger = logging.getLogger(__name__)
 
 admin_blueprint = Blueprint('admin_secure', __name__)
-
-
-def get_db():
-    """Lazy import db to avoid circular imports"""
-    from . import db
-    return db
-
-
-def get_models():
-    """Lazy import models to avoid circular imports"""
-    from .app import User, AuditLog, StudentGroup
-    return User, AuditLog, StudentGroup
 
 @admin_blueprint.route('/reauth', methods=['POST'])
 @require_admin
